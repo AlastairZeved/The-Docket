@@ -2,16 +2,16 @@
 
 **Reader.** The author of a second host's binding, who knows that host's hooks
 and subagents and not this core. **Purpose.** Bind the core in three calls and
-nothing more. **Source.** D13 in `docs/DECISIONS.md`. The core (`bin/docket.js`,
-`packs/`, `intake/`, `templates/`, `docs/FORMAT.md`, `judge/PROTOCOL.md`) speaks
-stdin JSON, stdout text, exit codes and markdown, names no host, model or
-vendor, and does all but these calls (D13).
+nothing more. **Source.** D13 in `docs/DECISIONS.md`. The core
+(`core/docket.js`, `packs/`, `intake/`, `templates/`, `docs/FORMAT.md`,
+`judge/PROTOCOL.md`) speaks stdin JSON, stdout text, exit codes and markdown,
+names no host, model or vendor, and does all but these calls (D13).
 
 **1. Before an edit** — pipe the edit into `near` and show its stdout to the
 agent about to edit; a `Write`'s `tool_input` carries `content`:
 
     echo '{"tool_name":"Edit","tool_input":{"file_path":"<abs path>",'\
-    '"old_string":"<text>","replace_all":false}}' | node bin/docket.js near
+    '"old_string":"<text>","replace_all":false}}' | node core/docket.js near
 
 It prints the governed list (D2, D7) or nothing, and never denies (D1). Inside
 a repository every command roots at the git root; outside one, set
@@ -28,7 +28,7 @@ commit the session's diff runs from so a commit before the stop is judged (D40).
 of its own, its prompt on stdin, every write tool denied, one permission — to
 run the core — and a turn limit of its own.
 
-    node bin/docket.js stop --permission "<the rule>" --judge "<the command>"
+    node core/docket.js stop --permission "<the rule>" --judge "<the command>"
 
 It runs as `exec <the command>`, so `stop` waits on the judge and bounds it: no
 `;`, `&&` or `|` outside quotes, a variable as `env NAME=value <the command>`.
@@ -61,6 +61,6 @@ skill's permission for its own turn asks once more there, and a headless session
 writes only where its binding allows the core outright. A rule, a threshold, a
 feature or a template in a binding is the core's: move it back.
 
-**The vendored witness.** `docket vendor <dir>` copies `bin/docket.js` to
+**The vendored witness.** `docket vendor <dir>` copies `core/docket.js` to
 `<dir>/test/docket.js` and prints the CI step; run with no subcommand, the copy
 is the witness of `docs/FORMAT.md` 13 (D9). CI needs no host and no plugin.

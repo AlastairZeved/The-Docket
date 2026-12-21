@@ -1,6 +1,6 @@
 # FORMAT.md — the ledger grammar
 
-What `bin/docket.js` reads, what `docket append` writes, and what
+What `core/docket.js` reads, what `docket append` writes, and what
 `docket check` verifies. Everything is stated in terms of files, lines and
 text. No host, model or tool is named here (D13).
 
@@ -8,7 +8,7 @@ text. No host, model or tool is named here (D13).
 know git, Markdown and regular expressions, and they do not know this
 repository's rulings. **Purpose.** State the ledger grammar so that two
 implementations parse one ledger identically. **Source.** D1–D7 and D9 in
-`docs/DECISIONS.md`, and the code in `bin/docket.js` that follows them.
+`docs/DECISIONS.md`, and the code in `core/docket.js` that follows them.
 
 ## 1. Discovery (D5)
 
@@ -391,16 +391,16 @@ so `UIUX §4.5.1.1` cites `UIUX §4.5.1` — and it must resolve to a spec headi
 document name; it is counted per file, and the count is ratcheted against the
 baseline (9). Spec documents themselves are exempt from the bare-cite count.
 
-The core at `bin/docket.js` is governed by the ledger of the repository it
+The core at `core/docket.js` is governed by the ledger of the repository it
 belongs to (D6). The same text anywhere else — at another path, or running
-from a directory other than `bin/` — is the witness that `docket vendor` copied
+from a directory other than `core/` — is the witness that `docket vendor` copied
 there (D9), and is not a governed file: its
 comments cite the plugin's own ledger and its fixture's examples, which resolve
 to nothing under the ledger it serves, so no check reads it for cites or for
 the bare-§ count, `near` prints nothing for an edit to it, and `check` says so
 in an info line. Identity is the text itself, line endings normalised, which no
 marker could forge; a copy that has drifted from the running core — a
-`docket.js` outside `bin/` that opens as the core opens, its first three lines
+`docket.js` outside `core/` that opens as the core opens, its first three lines
 the core's, and differs after — is not exempt: its cites fail, and each of its
 failure lines says it is a copy of another version of the core and gives the
 command that vendors again.

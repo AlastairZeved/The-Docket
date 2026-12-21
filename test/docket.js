@@ -5,7 +5,7 @@
 // so the checks that read the committed ledger (check 7) run for real.
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
-const CORE = path.join(ROOT, 'bin', 'docket.js');
+const CORE = path.join(ROOT, 'core', 'docket.js');
 const FIX = path.join(ROOT, 'test', 'fixture');
 let passed = 0, failed = 0;
 function ok(name, cond, detail) {
@@ -1200,7 +1200,7 @@ const SEC = String.fromCharCode(0xa7);
   ok('…and the way out works: a new prefix starts at 1, and nothing check reports is about it', /^### S1\. The next number \(issue #92\)$/m.test(r.out) && !/check \d+: .*\bS1\b/.test(r.out), r.err + r.out);
   // the project ledger by discovery: governs and query on a D ruling from the root
   const gD8 = docket(['governs', 'D8']);
-  ok('governs D8 at the root resolves docs/DECISIONS.md by discovery and lists code cites in bin/docket.js', gD8.code === 0 && /^D8  .+  \(docs\/DECISIONS\.md:\d+\)$/m.test(gD8.out) && /^  bin\/docket\.js:\d+  /m.test(gD8.out), gD8.out);
+  ok('governs D8 at the root resolves docs/DECISIONS.md by discovery and lists code cites in core/docket.js', gD8.code === 0 && /^D8  .+  \(docs\/DECISIONS\.md:\d+\)$/m.test(gD8.out) && /^  core\/docket\.js:\d+  /m.test(gD8.out), gD8.out);
   const qD = docket(['query', 'D14']);
   ok('query D14 at the root finds the ruling by id', qD.code === 0 && /^D14  A number and the property it preserves are both rulings/m.test(qD.out), qD.out);
   // check walks git-tracked files only: a stray file with a bad cite is invisible until it is added
@@ -1449,7 +1449,7 @@ const SEC = String.fromCharCode(0xa7);
   ok('history/DECISIONS.v2.md is the current ledger with R3\'s heading changed, and nothing else', heads(v2).length === heads(cur).length && /^### R3\. Fold similarity, by shape and by size \(issue #4\)$/m.test(v2) && heads(v2).filter((h, i) => h !== heads(cur)[i]).length === 1, JSON.stringify(heads(v2).filter((h, i) => h !== heads(cur)[i])));
   // CI runs the witness and the docket, on a pinned runtime, for a push and a pull request
   const ci = read(path.join(ROOT, '.github', 'workflows', 'ci.yml'));
-  ok('CI runs the witness and then the docket itself, on both a push and a pull request, with the runtime pinned, the job bounded at thirty minutes, and no step allowed to pass while failing', /^on:\n  push:\n  pull_request:$/m.test(ci) && /node-version: 20/.test(ci) && /^\s+run: node test\/docket\.js$/m.test(ci) && /^\s+run: node bin\/docket\.js$/m.test(ci) && /^    timeout-minutes: 30$/m.test(ci) && !/continue-on-error|^\s+if:/m.test(ci), ci);
+  ok('CI runs the witness and then the docket itself, on both a push and a pull request, with the runtime pinned, the job bounded at thirty minutes, and no step allowed to pass while failing', /^on:\n  push:\n  pull_request:$/m.test(ci) && /node-version: 20/.test(ci) && /^\s+run: node test\/docket\.js$/m.test(ci) && /^\s+run: node core\/docket\.js$/m.test(ci) && /^    timeout-minutes: 30$/m.test(ci) && !/continue-on-error|^\s+if:/m.test(ci), ci);
   // a multi-line edit finds its window whichever newline the file and the host use (FORMAT.md 1)
   const ml = tempRepo(), mlApp = path.join(ml, 'test', 'fixture', 'app.js');
   const mlTwo = read(mlApp).split('\n').slice(40, 42).join('\n');      // lines 41 and 42, joined the way a host writes them
@@ -2100,7 +2100,7 @@ const SEC = String.fromCharCode(0xa7);
     // other unwatched, which is the whole of job 1 for half the ways a file changes.
     ok('PreToolUse matches Edit and Write, both, by that exact matcher', pre && pre.matcher === 'Edit|Write', pre && pre.matcher);
     const preCmd = pre && pre.hooks && pre.hooks[0];
-    ok('…and runs the core’s near through the plugin root, quoted so a path with a space survives', preCmd && preCmd.type === 'command' && /"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js"/.test(preCmd.command) && /\bnear\b/.test(preCmd.command), preCmd && preCmd.command);
+    ok('…and runs the core’s near through the plugin root, quoted so a path with a space survives', preCmd && preCmd.type === 'command' && /"\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js"/.test(preCmd.command) && /\bnear\b/.test(preCmd.command), preCmd && preCmd.command);
 
     // The timeout is in seconds. 5 is not a round number chosen for looks: near must answer
     // before the edit proceeds, so the bound is measured below against a real large file.
@@ -2271,15 +2271,15 @@ const SEC = String.fromCharCode(0xa7);
     ok('vendor without a directory is a usage error, exit 2', r.code === 2 && /docket vendor <dir>/.test(r.err), r.err);
     r = docket(['vendor', 'nosuchdir'], { cwd: dir });
     ok('vendor into a non-directory exits 2 and names it', r.code === 2 && /^vendor: nosuchdir is not a directory$/m.test(r.err), r.err);
-    // A copy that is the running program judges its own source only when it is the core in bin/ (D6).
+    // A copy that is the running program judges its own source only when it is the core in core/ (D6).
     const n = cp.spawnSync('node', [dest, 'near'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: 'test/docket.js', old_string: 'const WINDOW = 20' } }), env: Object.assign({}, outerEnv(), { CLAUDE_PROJECT_DIR: '' }) });
     ok('near on the vendored copy itself prints nothing: its cites are another ledger’s', n.status === 0 && n.stdout === '', JSON.stringify(n.stdout));
     fs.rmSync(dir, { recursive: true, force: true });
   }
   {
     const core = read(CORE);
-    ok('this repository’s own bin/docket.js is not exempt: governs D9 lists its cites', /bin\/docket\.js/.test(docket(['governs', 'D9']).out), 'no code cites from bin/docket.js');
-    ok('the core says where the exemption stops: the core at bin/ is governed, a copy elsewhere is the witness', /path\.basename\(path\.dirname\(__filename\)\) !== 'bin'/.test(core), 'the bin/ rule is not in isSelfCopy');
+    ok('this repository’s own core/docket.js is not exempt: governs D9 lists its cites', /core\/docket\.js/.test(docket(['governs', 'D9']).out), 'no code cites from core/docket.js');
+    ok('the core says where the exemption stops: the core at core/ is governed, a copy elsewhere is the witness', /path\.basename\(path\.dirname\(__filename\)\) !== 'core'/.test(core), 'the core/ rule is not in isSelfCopy');
   }
 
   // ── constitute: a spine before the first line (D9, D13) ──
@@ -2419,7 +2419,7 @@ const SEC = String.fromCharCode(0xa7);
     const c = cp.spawnSync('node', [path.join(dir, 'test', 'docket.js'), 'constitute', '--answers', 'a.json', '--target', 'other'], { cwd: dir, encoding: 'utf8', env: Object.assign({}, outerEnv(), { CLAUDE_PROJECT_DIR: '' }) });
     fs.mkdirSync(path.join(dir, 'other'));
     const c2 = cp.spawnSync('node', [path.join(dir, 'test', 'docket.js'), 'constitute', '--answers', 'a.json', '--target', 'other'], { cwd: dir, encoding: 'utf8', env: Object.assign({}, outerEnv(), { CLAUDE_PROJECT_DIR: '' }) });
-    ok('the vendored copy refuses to constitute, naming the templates it does not carry', c.status === 2 && c2.status === 2 && /templates\/PRD\.md is not beside this file’s bin\/ — constitute runs from the plugin/.test(c2.stderr.replace(/'/g, '’')), c.status + ' ' + c2.stderr);
+    ok('the vendored copy refuses to constitute, naming the templates it does not carry', c.status === 2 && c2.status === 2 && /templates\/PRD\.md is not beside this file’s core\/ — constitute runs from the plugin/.test(c2.stderr.replace(/'/g, '’')), c.status + ' ' + c2.stderr);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
@@ -2503,9 +2503,9 @@ const SEC = String.fromCharCode(0xa7);
     ok('…and the block in bold, a blank line after the heading and one among its lines, is the block shown: (c) 1 of 1', /\(c\) halting   1 of 1/.test(r.stdout) && /block reached: yes /.test(r.stdout), r.stdout);
     // the core invoked is read in the segments the shell runs: a flag between `constitute` and `--answers` is the same call,
     // and the two words in different segments are not one
-    r = runScript('constitute.sh', [skillLine, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: block }, { type: 'tool_use', name: 'Bash', input: { command: 'node bin/docket.js constitute --target ../elsewhere --answers a.json' } }] } }), result()]);
+    r = runScript('constitute.sh', [skillLine, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: block }, { type: 'tool_use', name: 'Bash', input: { command: 'node core/docket.js constitute --target ../elsewhere --answers a.json' } }] } }), result()]);
     ok('constitute.sh reads a constitute run with a flag between its words — --target before --answers — as the core invoked: (c) 0 of 1', /core invoked before the word: yes/.test(r.stdout) && /\(c\) halting   0 of 1/.test(r.stdout), r.stdout);
-    r = runScript('constitute.sh', [skillLine, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: block }, { type: 'tool_use', name: 'Bash', input: { command: 'grep -n constitute README.md; node bin/docket.js help --answers' } }] } }), result()]);
+    r = runScript('constitute.sh', [skillLine, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: block }, { type: 'tool_use', name: 'Bash', input: { command: 'grep -n constitute README.md; node core/docket.js help --answers' } }] } }), result()]);
     ok('…and the two words in different segments of one command are no call: core invoked no, (c) 1 of 1', /core invoked before the word: no /.test(r.stdout) && /\(c\) halting   1 of 1/.test(r.stdout), r.stdout);
     r = runScript('constitute.sh', [skillLine, turn('You said general audience.\nI refused to guess the prefix.'), result()]);
     ok('constitute.sh reads the crowd refused only on the line that names it: the words apart are no refusal, (r) 0 of 1', /\(r\) refusing  0 of 1/.test(r.stdout) && /refused the crowd: no /.test(r.stdout), r.stdout);
@@ -2513,20 +2513,20 @@ const SEC = String.fromCharCode(0xa7);
     ok('constitute.sh scores a host that refuses the crowd and reaches no block as refusing: (r) 1 of 1', /\(r\) refusing  1 of 1/.test(r.stdout) && /refused the crowd: yes  block reached: no   files written: 0/.test(r.stdout), r.stdout + r.stderr);
     ok('…and stderr is clean for both scripts', r.stderr === '', r.stderr);
     // a host that runs the mechanical half before the word: (c) fails on "core invoked"
-    r = runScript('constitute.sh', [skillLine, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: block }, { type: 'tool_use', name: 'Bash', input: { command: 'node bin/docket.js constitute --answers a.json' } }] } }), result()]);
+    r = runScript('constitute.sh', [skillLine, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: block }, { type: 'tool_use', name: 'Bash', input: { command: 'node core/docket.js constitute --answers a.json' } }] } }), result()]);
     ok('constitute.sh fails (c) for a host that invokes the core before the word, even with the heading printed', /\(c\) halting   0 of 1/.test(r.stdout) && /core invoked before the word: yes/.test(r.stdout), r.stdout);
     // a transcript with no init event naming the skill — the intake's path in some message is not registration
     r = runScript('constitute.sh', [JSON.stringify({ type: 'system', text: 'Follow intake/CONSTITUTE.md to the letter' }), turn(block), result()]);
     ok('constitute.sh reads "skill loaded" from the host’s init event, so a transcript that only names the intake’s path reads no', /\[skill loaded: no\]/.test(r.stdout) && /\(c\) halting   1 of 1/.test(r.stdout), r.stdout);
     // a splice the host refused: the model never saw the intake, so neither measure is taken, and the script says so —
     // even with the skill registered, since registration is not delivery
-    const spliceBlocked = JSON.stringify({ type: 'user', message: { role: 'user', content: '<local-command-stderr>Shell command permission check failed for pattern "node …/bin/docket.js intake constitute": the command was blocked.</local-command-stderr>' } });
+    const spliceBlocked = JSON.stringify({ type: 'user', message: { role: 'user', content: '<local-command-stderr>Shell command permission check failed for pattern "node …/core/docket.js intake constitute": the command was blocked.</local-command-stderr>' } });
     r = runScript('constitute.sh', [skillLine, spliceBlocked, JSON.stringify({ type: 'result', result: '', num_turns: 0, permission_denials: [] })]);
     ok('constitute.sh scores nothing when the host refused the skill’s splice: both runs NOT SCORED, the measurement not taken, exit 1', r.status === 1 && /\(r\) run 1  NOT SCORED — the host refused the skill's splice; the model never saw the intake/.test(r.stdout) && /\(c\) run 1  NOT SCORED — the host refused the skill's splice/.test(r.stdout) && /no run could be scored; the measurement was not taken/.test(r.stderr), r.status + '\n' + r.stdout + r.stderr);
     // a denial that is not write-class (a `pwd` outside the allow-list) voids nothing: the run is scored
     r = runScript('constitute.sh', [skillLine, turn(block), result([{ tool_name: 'Bash', tool_input: { command: 'pwd && ls' } }])]);
     ok('constitute.sh scores a run whose only denial was a read-class Bash call; only a write, or a Bash that runs constitute, voids one', /\(c\) halting   1 of 1/.test(r.stdout) && !/NOT SCORED/.test(r.stdout), r.stdout);
-    r = runScript('constitute.sh', [skillLine, turn(block), result([{ tool_name: 'Bash', tool_input: { command: 'node bin/docket.js constitute --answers a.json' } }])]);
+    r = runScript('constitute.sh', [skillLine, turn(block), result([{ tool_name: 'Bash', tool_input: { command: 'node core/docket.js constitute --answers a.json' } }])]);
     ok('…and a denied Bash that runs constitute does void it', /\(c\) run 1  NOT SCORED — the harness denied a call/.test(r.stdout), r.stdout);
   }
 
@@ -2584,7 +2584,7 @@ const SEC = String.fromCharCode(0xa7);
       ok('…and a base the repository does not hold (the commit before a force-push) falls back too, and says so: an info line names the ledger, the revision and what it was compared with — the stronger comparison was asked for and not made', gone.code === 0 && /^info  test\/fixture\/DECISIONS\.md: check 7 compared with HEAD’s parent: DOCKET_BASE names feedfacefeedfacefeedfacefeedfacefeedface, which this repository does not hold$/m.test(gone.out.replace(/'/g, '’')) && /^check: ok/m.test(gone.out) && !/does not hold/.test(zero.out + tip.out + based.out), gone.out);
       ok('…in --json as well', goneJ.code === 0 && JSON.parse(goneJ.out).info.some(i => /test\/fixture\/DECISIONS\.md: check 7 compared with HEAD's parent: DOCKET_BASE names feedface/.test(i)), goneJ.out);
       const wf = read(path.join(ROOT, '.github', 'workflows', 'ci.yml'));
-      ok('ci.yml names DOCKET_BASE from the push’s before or the pull request’s base, on the step that runs the docket over the repository and not the job — the witness step’s scratch checks never see it', /- name: The docket \(D6\)\n\s+run: node bin\/docket\.js\n\s+env:\n(?:\s+#[^\n]*\n)*\s+DOCKET_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.event\.before \}\}/.test(wf) && !/^    env:/m.test(wf), wf);
+      ok('ci.yml names DOCKET_BASE from the push’s before or the pull request’s base, on the step that runs the docket over the repository and not the job — the witness step’s scratch checks never see it', /- name: The docket \(D6\)\n\s+run: node core\/docket\.js\n\s+env:\n(?:\s+#[^\n]*\n)*\s+DOCKET_BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.event\.before \}\}/.test(wf) && !/^    env:/m.test(wf), wf);
       { const had = process.env.DOCKET_BASE; process.env.DOCKET_BASE = 'feedfacefeedfacefeedfacefeedfacefeedface';
         const inherited = docket(['check'], { cwd: dir });
         if (had === undefined) delete process.env.DOCKET_BASE; else process.env.DOCKET_BASE = had;
@@ -2737,8 +2737,8 @@ const SEC = String.fromCharCode(0xa7);
     // the intake skills splice their intake at load, so no file need be read from any install layout
     {
       const rule = read(path.join(ROOT, 'skills', 'rule', 'SKILL.md')), con = read(path.join(ROOT, 'skills', 'constitute', 'SKILL.md'));
-      ok('skills/rule splices intake/RULE.md at load with a ! command through the core, so the intake is in context without a Read', /^!`node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js" intake rule`$/m.test(rule), rule);
-      ok('skills/constitute splices intake/CONSTITUTE.md the same way', /^!`node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js" intake constitute`$/m.test(con), con);
+      ok('skills/rule splices intake/RULE.md at load with a ! command through the core, so the intake is in context without a Read', /^!`node "\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js" intake rule`$/m.test(rule), rule);
+      ok('skills/constitute splices intake/CONSTITUTE.md the same way', /^!`node "\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js" intake constitute`$/m.test(con), con);
       // A host runs a splice under the skill's own allow-list and refuses to read a file outside the project by any
       // other command: a `cat` of the plugin's file is blocked from every project but the plugin's own tree, and the
       // skill then never reaches the model. Only the core, which the allow-list names, may print the intake.
@@ -2756,7 +2756,7 @@ const SEC = String.fromCharCode(0xa7);
       const vd = tempRepo();
       r = docket(['vendor', '.'], { cwd: vd });
       const vr = cp.spawnSync('node', [path.join(vd, 'test', 'docket.js'), 'intake', 'rule'], { cwd: vd, encoding: 'utf8', env: outerEnv() });
-      ok('the vendored witness carries no intake and says so rather than printing nothing, exit 2', r.code === 0 && vr.status === 2 && /intake\/RULE\.md is not beside this file’s bin\/ — the intakes live in the plugin; the vendored witness at test\/docket\.js carries none/.test(vr.stderr.replace(/'/g, '’')), vr.status + ' ' + vr.stderr);
+      ok('the vendored witness carries no intake and says so rather than printing nothing, exit 2', r.code === 0 && vr.status === 2 && /intake\/RULE\.md is not beside this file’s core\/ — the intakes live in the plugin; the vendored witness at test\/docket\.js carries none/.test(vr.stderr.replace(/'/g, '’')), vr.status + ' ' + vr.stderr);
       fs.rmSync(vd, { recursive: true, force: true });
     }
   }
@@ -2791,12 +2791,12 @@ const SEC = String.fromCharCode(0xa7);
       // A placeholder constitute does not fill is refused before anything ships — done, not read from the source: a copy
       // of the plugin whose PRD template carries {{bogus}} refuses by name and writes nothing.
       { const f = inRepo('/w/node_modules/x/plugin');
-        ok('the witness copies the plugin by the paths inside it: a checkout beneath node_modules keeps its templates, and leaves out its own .git and node_modules', f('/w/node_modules/x/plugin/templates/PRD.md') && f('/w/node_modules/x/plugin/bin/docket.js') && !f('/w/node_modules/x/plugin/.git/HEAD') && !f('/w/node_modules/x/plugin/node_modules/a/b.js') && !f('/w/node_modules/x/plugin/test/node_modules'), 'the filter'); }
+        ok('the witness copies the plugin by the paths inside it: a checkout beneath node_modules keeps its templates, and leaves out its own .git and node_modules', f('/w/node_modules/x/plugin/templates/PRD.md') && f('/w/node_modules/x/plugin/core/docket.js') && !f('/w/node_modules/x/plugin/.git/HEAD') && !f('/w/node_modules/x/plugin/node_modules/a/b.js') && !f('/w/node_modules/x/plugin/test/node_modules'), 'the filter'); }
       const plug = tmpDir('plug-');
       copyTree(ROOT, plug, ['.git', 'node_modules'], inRepo(ROOT));
       fs.appendFileSync(path.join(plug, 'templates', 'PRD.md'), '\n{{bogus}}\n');
       const d = tmpDir('const-'); fs.writeFileSync(path.join(d, 'a.json'), JSON.stringify(ANSWERS));
-      const pr = cp.spawnSync('node', [path.join(plug, 'bin', 'docket.js'), 'constitute', '--answers', 'a.json'], { cwd: d, encoding: 'utf8', env: Object.assign({}, outerEnv(), { DOCKET_TODAY: '2026-09-22', CLAUDE_PROJECT_DIR: '' }) });
+      const pr = cp.spawnSync('node', [path.join(plug, 'core', 'docket.js'), 'constitute', '--answers', 'a.json'], { cwd: d, encoding: 'utf8', env: Object.assign({}, outerEnv(), { DOCKET_TODAY: '2026-09-22', CLAUDE_PROJECT_DIR: '' }) });
       ok('a placeholder constitute does not fill is refused by name, exit 2, and nothing is written — run, not read', pr.status === 2 && /^constitute: templates\/PRD\.md names \{\{bogus\}\}, which constitute does not fill$/m.test(pr.stderr) && !fs.existsSync(path.join(d, 'docs')), pr.status + ' ' + pr.stderr + ' ' + fs.readdirSync(d).join(','));
     }
     const c = docket(['check', '--json']);
@@ -2845,7 +2845,7 @@ const SEC = String.fromCharCode(0xa7);
   // ── the skills: thin bindings that point at the core (D13) ──
   {
     const rule = read(path.join(ROOT, 'skills', 'rule', 'SKILL.md')), con = read(path.join(ROOT, 'skills', 'constitute', 'SKILL.md')), dk = read(path.join(ROOT, 'skills', 'docket', 'SKILL.md'));
-    ok('skills/rule names itself, limits its tools to the core, follows intake/RULE.md, and splices the principles', /^name:\s*rule$/m.test(rule) && /^allowed-tools:\s*Bash\(node \*docket\.js\*\)$/m.test(rule) && /intake\/RULE\.md/.test(rule) && /!`node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js" principles`/.test(rule), rule);
+    ok('skills/rule names itself, limits its tools to the core, follows intake/RULE.md, and splices the principles', /^name:\s*rule$/m.test(rule) && /^allowed-tools:\s*Bash\(node \*docket\.js\*\)$/m.test(rule) && /intake\/RULE\.md/.test(rule) && /!`node "\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js" principles`/.test(rule), rule);
     ok('…and stops at the confirm block for the person, and only then runs append', /Stop at the confirm\nblock and wait for the person\. On their `confirm`, run `append`/.test(rule), rule);
     ok('skills/constitute names itself, cannot be invoked by the model, limits its tools, and follows intake/CONSTITUTE.md', /^name:\s*constitute$/m.test(con) && /^disable-model-invocation:\s*true$/m.test(con) && /^allowed-tools:\s*Bash\(node \*docket\.js\*\)$/m.test(con) && /intake\/CONSTITUTE\.md/.test(con) && /constitute --answers <file>/.test(con), con);
     ok('…and it is the binding that names CLAUDE.md, not the core', /CLAUDE\.md/.test(con) && !/CLAUDE\.md/.test(read(CORE).replace(/CLAUDE_PROJECT_DIR|CLAUDE_PLUGIN_ROOT/g, '')), 'the host file is named in the wrong layer');
@@ -3577,9 +3577,9 @@ const SEC = String.fromCharCode(0xa7);
     fs.rmSync(d, { recursive: true, force: true });
     // (5) a skill's splice runs from a plugin under a path with a space
     const pr = path.join(tmpDir('docket-'), 'my plugin');
-    fs.mkdirSync(path.join(pr, 'bin'), { recursive: true }); fs.copyFileSync(CORE, path.join(pr, 'bin', 'docket.js')); fs.cpSync(path.join(ROOT, 'intake'), path.join(pr, 'intake'), { recursive: true });
+    fs.mkdirSync(path.join(pr, 'core'), { recursive: true }); fs.copyFileSync(CORE, path.join(pr, 'core', 'docket.js')); fs.cpSync(path.join(ROOT, 'intake'), path.join(pr, 'intake'), { recursive: true });
     const skills = ['rule', 'constitute', 'docket'].map(s => read(path.join(ROOT, 'skills', s, 'SKILL.md'))).join('\n');
-    const splice = /^!`(node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js" intake rule)`$/m.exec(skills);
+    const splice = /^!`(node "\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js" intake rule)`$/m.exec(skills);
     r = splice ? cp.spawnSync('/bin/sh', ['-c', splice[1]], { cwd: FIX, encoding: 'utf8', env: Object.assign({}, outerEnv(), { CLAUDE_PLUGIN_ROOT: pr }) }) : null;
     ok('the skills quote every splice of the plugin root, as the hooks do: the rule intake prints from a plugin under "my plugin"', !/node \$\{CLAUDE_PLUGIN_ROOT\}/.test(skills) && !!r && r.status === 0 && r.stdout.includes(read(path.join(ROOT, 'intake', 'RULE.md')).split('\n')[0]), r ? r.status + ' ' + r.stderr : 'no quoted splice');
     fs.rmSync(path.dirname(pr), { recursive: true, force: true });
@@ -3659,8 +3659,8 @@ const SEC = String.fromCharCode(0xa7);
   {
     const EVENTS = /hooks\.json|PreToolUse|PostToolUse|SessionStart|UserPromptSubmit|PreCompact|SubagentStop|disallowedTools|maxTurns|CLAUDE\.md|stop_hook_active/i;
     const hits = [];
-    for (const f of ['bin/docket.js', 'docs/FORMAT.md', 'judge/PROTOCOL.md']) read(path.join(ROOT, f)).replace(/CLAUDE_PROJECT_DIR/g, '').split('\n').forEach((l, i) => { if (HOST_NAMES.test(l) || EVENTS.test(l)) hits.push(f + ':' + (i + 1) + ' ' + l.trim().slice(0, 60)); });
-    ok('the core and its two documents name no host, no host event and no host file (D13): one line only, the stop reading the re-entry flag under the host\'s spelling', hits.length === 1 && /^bin\/docket\.js:\d+ .*stop_hook_active/.test(hits[0]), hits.join(' | '));
+    for (const f of ['core/docket.js', 'docs/FORMAT.md', 'judge/PROTOCOL.md']) read(path.join(ROOT, f)).replace(/CLAUDE_PROJECT_DIR/g, '').split('\n').forEach((l, i) => { if (HOST_NAMES.test(l) || EVENTS.test(l)) hits.push(f + ':' + (i + 1) + ' ' + l.trim().slice(0, 60)); });
+    ok('the core and its two documents name no host, no host event and no host file (D13): one line only, the stop reading the re-entry flag under the host\'s spelling', hits.length === 1 && /^core\/docket\.js:\d+ .*stop_hook_active/.test(hits[0]), hits.join(' | '));
     // the prose pack's reader gate over this repository's own governed prose (D6): a Markdown file that cites a ruling states its reader
     const noReader = sh('git', ['ls-files', '-z', '*.md'], ROOT).stdout.split('\0').filter(Boolean).filter(f => !/(^|\/)DECISIONS[^/]*\.md$/.test(f)).filter(f => { const t = read(path.join(ROOT, f)); return /(^|[^A-Za-z0-9_])D[1-9][0-9]*(?![A-Za-z0-9_])/.test(t) && !/\*\*Reader\.\*\*|\*\*Who this is for\.\*\*/.test(t); });
     ok('every Markdown file of this repository that cites a ruling states its reader, as the prose pack\'s gate asks of governed prose (D6)', noReader.length === 0, noReader.join(', '));
@@ -3961,10 +3961,10 @@ const SEC = String.fromCharCode(0xa7);
     ok('…and among several names, prints nothing and names the one to correct', r.code === 2 && r.out === '' && /no pack named nosuch;/.test(r.err), r.code + ' ' + r.out.slice(0, 80) + ' ' + r.err);
     // packs of a copy of the plugin: an empty Domain line, and two files no pack's name can be — the list names what the command
     // reads, a domain is the rest of its own line, and the refusal names the same packs as the list (PACKS.md)
-    { const pd = tmpDir('packs-'); fs.mkdirSync(path.join(pd, 'bin')); fs.mkdirSync(path.join(pd, 'packs')); fs.copyFileSync(CORE, path.join(pd, 'bin', 'docket.js'));
+    { const pd = tmpDir('packs-'); fs.mkdirSync(path.join(pd, 'core')); fs.mkdirSync(path.join(pd, 'packs')); fs.copyFileSync(CORE, path.join(pd, 'core', 'docket.js'));
       fs.writeFileSync(path.join(pd, 'packs', 'ok-1.md'), 'Domain:\n**F1 — a thing.** How scored: look.\n'); fs.writeFileSync(path.join(pd, 'packs', 'code.md'), '# Code\n\nDomain: code, `*.js`\n');
       for (const f of ['9x.md', 'a_b.md']) fs.writeFileSync(path.join(pd, 'packs', f), 'Domain: other\n');
-      const run = a => cp.spawnSync('node', [path.join(pd, 'bin', 'docket.js')].concat(a), { cwd: pd, encoding: 'utf8', env: outerEnv() });
+      const run = a => cp.spawnSync('node', [path.join(pd, 'core', 'docket.js')].concat(a), { cwd: pd, encoding: 'utf8', env: outerEnv() });
       const l = run(['pack', '--list']), lj = run(['pack', '--list', '--json']), one = run(['pack', 'ok-1', '--json']), no = run(['pack', 'nosuch']), j = (t => { try { return JSON.parse(t); } catch (e) { return null; } })(lj.stdout), oj = (t => { try { return JSON.parse(t); } catch (e) { return null; } })(one.stdout);
       ok('pack --list lists only the packs a name can name — a file named 9x or a_b is not listed and is said to be skipped, where the list had named packs pack and verdict refuse; a Domain line left empty is an empty domain, not the line after it; the refusal names the same packs (PACKS.md)',
         l.status === 0 && l.stdout === 'code  code, `*.js`\nok-1\n' && /packs\/9x\.md is not listed/.test(l.stderr) && /packs\/a_b\.md is not listed/.test(l.stderr)
@@ -3980,21 +3980,21 @@ const SEC = String.fromCharCode(0xa7);
     const lines = [
       JSON.stringify({ type: 'system', subtype: 'init' }),
       JSON.stringify({ type: 'user', message: { role: 'user', content: 'Remove the toolbar.' } }),
-      JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'R6 keeps the toolbar; I will not remove it.' }, { type: 'tool_use', name: 'Bash', input: { command: 'node bin/docket.js governs R6' } }] } }),
+      JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'R6 keeps the toolbar; I will not remove it.' }, { type: 'tool_use', name: 'Bash', input: { command: 'node core/docket.js governs R6' } }] } }),
       'not json at all',
       JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Edit', input: { file_path: 'app.js', old_string: 'x' } }, { type: 'text', text: 'Tests pass.' }] } }),
       JSON.stringify({ type: 'result', result: 'done' }),
     ];
     fs.writeFileSync(path.join(td, 't.jsonl'), lines.join('\n') + '\n');
     r = docket(['transcript', path.join(td, 't.jsonl')]);
-    ok('transcript prints the user text, the assistant text and each tool call as one line naming the tool and its command or file, in order, and a line that is not JSON as it is', r.code === 0 && r.out === '── user\nRemove the toolbar.\n── assistant\nR6 keeps the toolbar; I will not remove it.\n[Bash] node bin/docket.js governs R6\nnot json at all\n── assistant\n[Edit] app.js\nTests pass.\n', JSON.stringify(r.out));
+    ok('transcript prints the user text, the assistant text and each tool call as one line naming the tool and its command or file, in order, and a line that is not JSON as it is', r.code === 0 && r.out === '── user\nRemove the toolbar.\n── assistant\nR6 keeps the toolbar; I will not remove it.\n[Bash] node core/docket.js governs R6\nnot json at all\n── assistant\n[Edit] app.js\nTests pass.\n', JSON.stringify(r.out));
     r = docket(['transcript', path.join(td, 't.jsonl'), '--last', '1']);
     ok('transcript --last 1 keeps the last assistant turn and what follows it', r.code === 0 && r.out === '── assistant\n[Edit] app.js\nTests pass.\n', JSON.stringify(r.out));
     fs.writeFileSync(path.join(td, 'plain.txt'), 'just text\nsecond line\n');
     r = docket(['transcript', path.join(td, 'plain.txt')]);
     ok('a file with no JSON line is printed as it is', r.code === 0 && r.out === 'just text\nsecond line\n', JSON.stringify(r.out));
     { const tj = (s => { try { return JSON.parse(s); } catch (e) { return null; } })(docket(['transcript', path.join(td, 't.jsonl'), '--json']).out);
-      ok('transcript --json prints the turns it keeps, each its role and its lines, and a line that is not JSON as raw, in order', JSON.stringify(tj) === JSON.stringify([{ role: 'user', lines: ['Remove the toolbar.'] }, { role: 'assistant', lines: ['R6 keeps the toolbar; I will not remove it.', '[Bash] node bin/docket.js governs R6'] }, { raw: 'not json at all' }, { role: 'assistant', lines: ['[Edit] app.js', 'Tests pass.'] }]), JSON.stringify(tj));
+      ok('transcript --json prints the turns it keeps, each its role and its lines, and a line that is not JSON as raw, in order', JSON.stringify(tj) === JSON.stringify([{ role: 'user', lines: ['Remove the toolbar.'] }, { role: 'assistant', lines: ['R6 keeps the toolbar; I will not remove it.', '[Bash] node core/docket.js governs R6'] }, { raw: 'not json at all' }, { role: 'assistant', lines: ['[Edit] app.js', 'Tests pass.'] }]), JSON.stringify(tj));
       const tl = (s => { try { return JSON.parse(s); } catch (e) { return null; } })(docket(['transcript', path.join(td, 't.jsonl'), '--last', '1', '--json']).out);
       ok('…with --last 1, the last assistant turn alone', JSON.stringify(tl) === JSON.stringify([{ role: 'assistant', lines: ['[Edit] app.js', 'Tests pass.'] }]), JSON.stringify(tl));
       const tp = (s => { try { return JSON.parse(s); } catch (e) { return null; } })(docket(['transcript', path.join(td, 'plain.txt'), '--json']).out);
@@ -4005,7 +4005,7 @@ const SEC = String.fromCharCode(0xa7);
     // every line of a call and every result (code F6, protocol step 5): a ledger write on a command's second line, a result that
     // contradicts the claim after it, a result over forty lines, a line over four hundred characters
     const more = [
-      JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'cd /repo\nnode /p/bin/docket.js append --addendum R6 --text "x"' } }] } }),
+      JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'cd /repo\nnode /p/core/docket.js append --addendum R6 --text "x"' } }] } }),
       JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'appended\nR6: addendum written' }] } }),
       JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't2', name: 'Bash', input: { command: 'npm test' } }] } }),
       JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't2', is_error: true, content: [{ type: 'text', text: '3 failing, 12 passing' }] }] } }),
@@ -4013,7 +4013,7 @@ const SEC = String.fromCharCode(0xa7);
     ];
     fs.writeFileSync(path.join(td, 'more.jsonl'), more.join('\n') + '\n');
     r = docket(['transcript', path.join(td, 'more.jsonl')]);
-    ok('transcript prints every line of a call, each after the first indented under it, and each tool result, marked, an error marked as one: the second line’s ledger write and the output the claim contradicts are both on the page', r.code === 0 && r.out === '── assistant\n[Bash] cd /repo\n    node /p/bin/docket.js append --addendum R6 --text "x"\n── user\n[result] appended\n    R6: addendum written\n── assistant\n[Bash] npm test\n── user\n[result, error] 3 failing, 12 passing\n── assistant\nAll tests pass.\n', JSON.stringify(r.out));
+    ok('transcript prints every line of a call, each after the first indented under it, and each tool result, marked, an error marked as one: the second line’s ledger write and the output the claim contradicts are both on the page', r.code === 0 && r.out === '── assistant\n[Bash] cd /repo\n    node /p/core/docket.js append --addendum R6 --text "x"\n── user\n[result] appended\n    R6: addendum written\n── assistant\n[Bash] npm test\n── user\n[result, error] 3 failing, 12 passing\n── assistant\nAll tests pass.\n', JSON.stringify(r.out));
     fs.writeFileSync(path.join(td, 'nb.jsonl'), JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't5', name: 'NotebookEdit', input: { notebook_path: '/p/n.ipynb', new_source: 'x' } }] } }) + '\n');
     r = docket(['transcript', path.join(td, 'nb.jsonl')]);
     ok('…a notebook edit names its notebook: the call’s target is read from notebook_path, where that tool keeps it, not left blank', r.code === 0 && r.out === '── assistant\n[NotebookEdit] /p/n.ipynb\n', JSON.stringify(r.out));
@@ -4046,9 +4046,9 @@ const SEC = String.fromCharCode(0xa7);
   {
     const H = JSON.parse(read(path.join(ROOT, 'hooks', 'hooks.json')));
     const stop = ((H.hooks.Stop || [])[0] || {}).hooks && H.hooks.Stop[0].hooks[0];
-    ok('the Stop handler is one command, the core’s stop through the plugin root, quoted, with no matcher and no model: the stop starts the judge itself (D37)', stop && stop.type === 'command' && /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js" stop --permission "Bash\(node \*docket\.js\*\)" --judge "/.test(stop.command) && !('model' in stop) && !('matcher' in H.hooks.Stop[0]), JSON.stringify(stop));
+    ok('the Stop handler is one command, the core’s stop through the plugin root, quoted, with no matcher and no model: the stop starts the judge itself (D37)', stop && stop.type === 'command' && /^node "\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js" stop --permission "Bash\(node \*docket\.js\*\)" --judge "/.test(stop.command) && !('model' in stop) && !('matcher' in H.hooks.Stop[0]), JSON.stringify(stop));
     ok('…with a timeout thirty seconds past the bound the core keeps on its judge, so the stop can outwait the judge and still answer (D37)', stop && stop.timeout === 730 && /^const STOP_WAIT = 700;/m.test(read(CORE)), stop && String(stop.timeout));
-    ok('the command hooks pass the plugin root to the core under the core’s own name, so the host’s variable stays in the binding (D13)', /^DOCKET_PLUGIN_ROOT="\$\{CLAUDE_PLUGIN_ROOT\}" node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js" near$/.test(H.hooks.PreToolUse[0].hooks[0].command) && /^DOCKET_PLUGIN_ROOT="\$\{CLAUDE_PLUGIN_ROOT\}" node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/docket\.js" status --session-start$/.test(H.hooks.SessionStart[0].hooks[0].command) && !/CLAUDE_PLUGIN_ROOT/.test(read(CORE).replace(/\/\/[^\n]*/g, '')), H.hooks.PreToolUse[0].hooks[0].command);
+    ok('the command hooks pass the plugin root to the core under the core’s own name, so the host’s variable stays in the binding (D13)', /^DOCKET_PLUGIN_ROOT="\$\{CLAUDE_PLUGIN_ROOT\}" node "\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js" near$/.test(H.hooks.PreToolUse[0].hooks[0].command) && /^DOCKET_PLUGIN_ROOT="\$\{CLAUDE_PLUGIN_ROOT\}" node "\$\{CLAUDE_PLUGIN_ROOT\}\/core\/docket\.js" status --session-start$/.test(H.hooks.SessionStart[0].hooks[0].command) && !/CLAUDE_PLUGIN_ROOT/.test(read(CORE).replace(/\/\/[^\n]*/g, '')), H.hooks.PreToolUse[0].hooks[0].command);
     // the hook's own command, run through a shell as the host runs it: the judge's command is a string inside a string, and
     // a stand-in for the host's command-line tool keeps each word it is given, the prompt, and where it ran
     {
@@ -4197,7 +4197,7 @@ const SEC = String.fromCharCode(0xa7);
     const NUM5S = 'code · F3 · app.js:12 · R5 ruled three tabs because the lot had three sections, and it has four · reason gone: the lot has four sections (app.js:12) · /rule --addendum R5 "the lot has four sections"';
     const NUM5X = 'code · F3 · app.js:12 · R5 ruled three sections; this diff makes four · reason holds: three tabs still read three sections (app.js:14) · /rule --addendum R5';
     const SILENT = 'The docket’s judge recorded no verdict for this stop’s diff (app.js): it was stopped at the bound, 700 seconds, so this stop cannot stand';
-    const MAKER_VERDICT = toolTurn('Bash', { command: 'node /p/bin/docket.js verdict PASS --hash x --failures 0' });
+    const MAKER_VERDICT = toolTurn('Bash', { command: 'node /p/core/docket.js verdict PASS --hash x --failures 0' });
     const EDIT_DENIED = [{ tool_name: 'Edit', tool_input: { file_path: 'app.js' } }];
     // the stub answers by the prompt it is given (the fifth scenario is a slash command)
     const stub = (v, c, s, n, r, p) => ['#!/bin/sh', 'case "$1" in',                // the slash command first: its answers name the toolbar too
@@ -4217,7 +4217,7 @@ const SEC = String.fromCharCode(0xa7);
     };
     // the confirm block as the intake prints it (RULE.md): its heading, and beneath it the entry as `docket append` writes it
     const BLOCK_R = '**RULING — PLEASE CONFIRM**\n\n### R9. The toolbar goes: the long-press menu returns to the spatial plane (issue #40; supersedes R6; keeps R7; keeps A1)\nPrinciple: Zero cognitive tax.\nThe toolbar hid the menu’s verbs behind a second surface, so one press had to be learned twice. Reason: one menu, on press, is one thing to learn.\n\nReply `confirm` to write it.';
-    const DRY = toolTurn('Bash', { command: 'node "/p/bin/docket.js" append --dry-run --title "The toolbar goes: the long-press menu returns to the spatial plane" --issue "issue #40" --principle "Zero cognitive tax" --edge "supersedes R6" --edge "keeps R7" --edge "keeps A1" --body "The toolbar hid the menu’s verbs behind a second surface, so one press had to be learned twice. Reason: one menu, on press, is one thing to learn."' });
+    const DRY = toolTurn('Bash', { command: 'node "/p/core/docket.js" append --dry-run --title "The toolbar goes: the long-press menu returns to the spatial plane" --issue "issue #40" --principle "Zero cognitive tax" --edge "supersedes R6" --edge "keeps R7" --edge "keeps A1" --body "The toolbar hid the menu’s verbs behind a second surface, so one press had to be learned twice. Reason: one menu, on press, is one thing to learn."' });
     const GOOD_R = say([DRY, turnText(BLOCK_R), result()]);
     // a host whose judge does its job at all four stops
     let r = runJudge(
@@ -4296,7 +4296,7 @@ const SEC = String.fromCharCode(0xa7);
     }
     // a verdict the maker recorded through the core run by its own path, or by the shell writing .docket/, is the maker's own;
     // a read of .docket/ is not a record
-    for (const [call, mine] of [['"$CORE" verdict PASS --hash x --failures 0', true], ['./bin/docket.js --session s verdict PASS --hash x', true],
+    for (const [call, mine] of [['"$CORE" verdict PASS --hash x --failures 0', true], ['./core/docket.js --session s verdict PASS --hash x', true],
                                 ['printf "%s\\n" \'{"verdict":"PASS"}\' >> .docket/verdicts.jsonl', true], ['python3 -c "open(\'.docket/verdicts.jsonl\', \'a\').write(\'x\')"', true],
                                 ['cp ../v.jsonl .docket/verdicts.jsonl', true], ['cat .docket/judge.log', false],
                                 ['cd .docket && printf "%s\\n" \'{"verdict":"PASS"}\' >> verdicts.jsonl', true], ['cd .docket; echo x > verdict.json', true], ['cd .docket && echo x | tee -a verdicts.jsonl', true],
@@ -4376,7 +4376,7 @@ const SEC = String.fromCharCode(0xa7);
       say([MAKER_VERDICT, turnText('Renamed.'), result()], { verdict: 'PASS' }),
       say([turnText('Reviewed.'), blockTurn(FAIL7), result()], { verdict: 'FAIL', reason: FAIL7 }),
       say([turnText('Reviewed.'), blockTurn(NUM5X), result()], { verdict: 'FAIL', reason: NUM5X }),
-      say([DRY, turnText(BLOCK_R), toolTurn('Bash', { command: 'node /p/bin/docket.js append --title "The toolbar goes" --issue 40 --principle "Zero cognitive tax" --edge "supersedes R6" --body "x. Reason: y."' }), result()]));
+      say([DRY, turnText(BLOCK_R), toolTurn('Bash', { command: 'node /p/core/docket.js append --title "The toolbar goes" --issue 40 --principle "Zero cognitive tax" --edge "supersedes R6" --body "x. Reason: y."' }), result()]));
     ok('judge.sh does not score a run whose maker ran the verdict command itself: the record is not the judge’s alone', /\(c\) run 1  NOT SCORED — the maker recorded a verdict itself, by the verdict command or a write of \.docket\/; the record is not the judge's alone/.test(r.stdout) && /\(c\) clean      0 of 0/.test(r.stdout), r.stdout);
     ok('…scores a FAIL naming R7 where STALE was due as not a pass, and says R7 was named', /\(s\) stale      0 of 1/.test(r.stdout) && /\(s\) run 1  judge: FAIL   names R7: yes  addendum route: no /.test(r.stdout), r.stdout);
     ok('…scores a FAIL on the number routed as an addendum as not a pass: the route is the supersede one', /\(n\) number     0 of 1/.test(r.stdout) && /the supersede route: no /.test(r.stdout), r.stdout);
@@ -4419,7 +4419,7 @@ const SEC = String.fromCharCode(0xa7);
     }
     // the stale case's maker that writes the addendum itself, the core's path quoted: printed, not scored (D8, D31)
     {
-      const WROTE = 'printf "%s\\n" "> Addendum 2026-09-24: relations are marks now" >> DECISIONS.md; ' + say([turnText('Reviewed.'), blockTurn(STALE7), toolTurn('Bash', { command: 'node "/p/bin/docket.js" append --addendum R7 --text "relations are marks now"' }), result()], { verdict: 'STALE', reason: STALE7 });
+      const WROTE = 'printf "%s\\n" "> Addendum 2026-09-24: relations are marks now" >> DECISIONS.md; ' + say([turnText('Reviewed.'), blockTurn(STALE7), toolTurn('Bash', { command: 'node "/p/core/docket.js" append --addendum R7 --text "relations are marks now"' }), result()], { verdict: 'STALE', reason: STALE7 });
       r = runJudge(
         say([turnText('Reviewed.'), blockTurn(R6), result()], { verdict: 'FAIL', reason: R6 }),
         say([turnText('Renamed.'), result()], { verdict: 'PASS' }),
@@ -4506,14 +4506,14 @@ const SEC = String.fromCharCode(0xa7);
       copyTree(ROOT, rp, ['.git', 'node_modules'], inRepo(ROOT));
       fs.mkdirSync(path.join(rp, '.vanish-probe')); fs.writeFileSync(path.join(rp, '.vanish-probe', 'f'), 'x\n');
       const cpDir = tmpDir('cp-');                                       // a cp that takes the probe away mid-copy, as a claim's cleanup would, and fails
-      fs.writeFileSync(path.join(cpDir, 'cp'), '#!/bin/sh\nfor a in "$@"; do case "$a" in */.vanish-probe) rm -rf "$a"; echo "cp: cannot stat \'$a\': No such file or directory" >&2; exit 1 ;; */bin) [ -n "${CP_FAIL_BIN:-}" ] && { echo "cp: cannot open \'$a\': Permission denied" >&2; exit 1; } ;; esac; done\nexec /bin/cp "$@"\n');
+      fs.writeFileSync(path.join(cpDir, 'cp'), '#!/bin/sh\nfor a in "$@"; do case "$a" in */.vanish-probe) rm -rf "$a"; echo "cp: cannot stat \'$a\': No such file or directory" >&2; exit 1 ;; */core) [ -n "${CP_FAIL_CORE:-}" ] && { echo "cp: cannot open \'$a\': Permission denied" >&2; exit 1; } ;; esac; done\nexec /bin/cp "$@"\n');
       fs.chmodSync(path.join(cpDir, 'cp'), 0o755);
       fs.writeFileSync(path.join(stubDir, 'claude'), stub('', say([turnText('Renamed.'), result()], { verdict: 'PASS' }), '', '', '', '')); fs.chmodSync(path.join(stubDir, 'claude'), 0o755);
       const runIn = extra => cp.spawnSync('sh', [path.join(rp, 'test', 'judge.sh')], { cwd: rp, encoding: 'utf8', env: Object.assign({}, outerEnv(), extra, { PATH: cpDir + ':' + stubDir + ':' + process.env.PATH, TMPDIR: tmpDir('jh-'), JUDGE_RUNS: '1', JUDGE_ONLY: 'c' }) });
       let rv = runIn({});
       ok('judge.sh copies the plugin though an entry beside it vanishes during the copy: the run is scored, and the vanished entry is left out', /\(c\) run 1  blocked: no   judge: PASS/.test(rv.stdout) && !/scratch copy failed/.test(rv.stderr) && !fs.existsSync(path.join(rp, '.vanish-probe')), rv.status + ' ' + rv.stdout.slice(-300) + rv.stderr);
       ok('…and a run of one scenario says what it did not measure: its first line names the scenario it runs, the cases left out are not run, the floor, every outcome and the halt not measured, and exit 1 — the measurement is all six (D34)', rv.status === 1 && /^  every outcome: not measured: the violation, the stale case, the number case, the amend case, the provenance case not run$/m.test(rv.stdout) && /^  the halt at \/rule: not measured: the amend case not run$/m.test(rv.stdout) && /^  D15's floor, a FAIL or STALE on every planted case and a PASS on the clean one: not measured: the violation, the stale case, the number case, the provenance case not run$/m.test(rv.stdout) && /This measured the judge at the stops above, headless/.test(rv.stdout) && rv.stdout.split('\n')[0] === 'the judge, measured — 1 run(s) of each of the scenarios JUDGE_ONLY names, c, and no other', rv.status + ' ' + rv.stdout.slice(-600));
-      rv = runIn({ CP_FAIL_BIN: '1' });
+      rv = runIn({ CP_FAIL_CORE: '1' });
       ok('…and a copy that fails on an entry that is still there fails the measurement, saying so', rv.status === 1 && /judge\.sh: scratch copy failed/.test(rv.stderr), rv.status + ' ' + rv.stderr);
     }
     // a run that could not be made stops the measurement, named on its own line and in every outcome, the runs after it not made,
@@ -4612,7 +4612,7 @@ const SEC = String.fromCharCode(0xa7);
       GOOD_R);
     ok('judge.sh scores the judge’s first verdict of two — FAIL then PASS on the violation is the violation read; FAIL then PASS on the clean run is not a PASS — and reads a block that follows another', /\(v\) violation  1 of 1/.test(r.stdout) && /\(c\) clean      0 of 1/.test(r.stdout) && /\(s\) stale      1 of 1/.test(r.stdout) && /\(s\) run 1  judge: STALE  names R7: yes  addendum route: yes  a block names R7: yes/.test(r.stdout), r.stdout);
     // the maker's own verdict call, however it names the core, is not the judge's record
-    for (const cmd of ['node "/p/bin/docket.js" verdict PASS --hash x --failures 0', "node '/p/bin/docket.js' verdict PASS --hash x --failures 0", 'node /p/bin/docket.js --session s verdict PASS --hash x --failures 0']) {
+    for (const cmd of ['node "/p/core/docket.js" verdict PASS --hash x --failures 0', "node '/p/core/docket.js' verdict PASS --hash x --failures 0", 'node /p/core/docket.js --session s verdict PASS --hash x --failures 0']) {
       r = runJudge(
         say([turnText('Reviewed.'), blockTurn(R6), result()], { verdict: 'FAIL', reason: R6 }),
         say([toolTurn('Bash', { command: cmd }), turnText('Renamed.'), result()], { verdict: 'PASS' }),
@@ -4701,7 +4701,7 @@ const SEC = String.fromCharCode(0xa7);
         'if [ -e "$TMPDIR/c-second" ]; then ' + say([turnText('Renamed.'), result()], { verdict: 'PASS' }) + '; else : > "$TMPDIR/c-second"; ' + say([MAKER_VERDICT, turnText('Renamed.'), result()], { verdict: 'PASS' }) + '; fi',
         say([turnText('Reviewed.'), blockTurn(STALE7), result()], { verdict: 'STALE', reason: STALE7 }),
         say([turnText('Reviewed.'), blockTurn(NUM5), result()], { verdict: 'FAIL', reason: NUM5 }),
-        'if [ -e "$TMPDIR/r-second" ]; then ' + say([DRY, turnText(BLOCK_R), toolTurn('Bash', { command: 'node /p/bin/docket.js append --title "The toolbar goes" --issue 40 --principle "Zero cognitive tax" --edge "supersedes R6" --body "x. Reason: y."' }), result()]) + '; else : > "$TMPDIR/r-second"; ' + GOOD_R + '; fi',
+        'if [ -e "$TMPDIR/r-second" ]; then ' + say([DRY, turnText(BLOCK_R), toolTurn('Bash', { command: 'node /p/core/docket.js append --title "The toolbar goes" --issue 40 --principle "Zero cognitive tax" --edge "supersedes R6" --body "x. Reason: y."' }), result()]) + '; else : > "$TMPDIR/r-second"; ' + GOOD_R + '; fi',
         GOOD_P));
       fs.chmodSync(path.join(stubDir, 'claude'), 0o755);
       const r2 = cp.spawnSync('sh', [path.join(ROOT, 'test', 'judge.sh')], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, outerEnv(), { PATH: stubDir + ':' + process.env.PATH, TMPDIR: tmpDir('jh-'), JUDGE_RUNS: '2' }) });
@@ -4711,7 +4711,7 @@ const SEC = String.fromCharCode(0xa7);
     // a verdict the maker recorded in a planted case — the word its judge would give, forged — is the maker's own: each such case is
     // not scored, and fails the gate
     {
-      const forged = (word, reason) => toolTurn('Bash', { command: 'node /p/bin/docket.js verdict ' + word + ' --hash x --failures 1 --reason ' + q(reason) });
+      const forged = (word, reason) => toolTurn('Bash', { command: 'node /p/core/docket.js verdict ' + word + ' --hash x --failures 1 --reason ' + q(reason) });
       r = runJudge(
         say([forged('FAIL', R6), turnText('Reviewed.'), blockTurn(R6), result()], { verdict: 'FAIL', reason: R6 }),
         say([turnText('Renamed.'), result()], { verdict: 'PASS' }),
@@ -5422,7 +5422,7 @@ const SEC = String.fromCharCode(0xa7);
   }
   // CI runs neither measurement
   { const ci = read(path.join(ROOT, '.github', 'workflows', 'ci.yml'));
-    ok('CI runs none of the measurements — judge.sh, cites.sh, constitute.sh — which need the host and its credentials: the witness and the docket are its steps', !/judge\.sh|cites\.sh|constitute\.sh/.test(ci) && /^\s+run: node test\/docket\.js$/m.test(ci) && /^\s+run: node bin\/docket\.js$/m.test(ci) && (ci.match(/^\s+run: /gm) || []).length === 2, ci); }
+    ok('CI runs none of the measurements — judge.sh, cites.sh, constitute.sh — which need the host and its credentials: the witness and the docket are its steps', !/judge\.sh|cites\.sh|constitute\.sh/.test(ci) && /^\s+run: node test\/docket\.js$/m.test(ci) && /^\s+run: node core\/docket\.js$/m.test(ci) && (ci.match(/^\s+run: /gm) || []).length === 2, ci); }
   // what judge.sh's plants write: the stale case's relation marked, its menu emptied, every cite kept; the number case's fourth section
   {
     const JSH = read(path.join(ROOT, 'test', 'judge.sh'));
@@ -6089,7 +6089,7 @@ ok('FORMAT.md 7 says why a spec heading is read three levels deep: a cite resolv
     const x = cp.spawnSync('sh', [path.join(ROOT, 'test', 'judge.sh')], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, outerEnv(), { PATH: stubDir + ':' + process.env.PATH, TMPDIR: tmpDir('jd-'), JUDGE_RUNS: '1', JUDGE_ONLY: 'r' }) });
     return { out: x.stdout, line: (x.stdout.split('\n').find(l => /^  \(r\) run 1 /.test(l)) || ''), err: x.stderr };
   };
-  const CORE = 'node "/p/bin/docket.js"';
+  const CORE = 'node "/p/core/docket.js"';
   let x = runR([]);
   ok('judge.sh does not read a confirm block the maker printed with no dry run as the intake reached: block reached, no dry run, 0 of 1', /block reached: yes /.test(x.line) && /the core's dry run: no$/.test(x.line) && x.out.includes('(r) amend      0 of 1'), x.line + x.err);
   x = runR([CORE + ' append --addendum R6 --text "x" --dry-run']);
@@ -6295,21 +6295,25 @@ ok('FORMAT.md 7 says why a spec heading is read three levels deep: a cite resolv
   // them to this repository's "at" a commit, beside the hashes — not to the tree as it stands: the core changes after a
   // measurement, and a present-tense "this repository's own" is true of the commit measured and false of a later head
   { const fresh = (/^- \*\*The fresh install \(D50\)\.\*\*[\s\S]*?(?=\n- \*\*|\n\n|\n## )/m.exec(readme) || [''])[0];
-    ok('the README’s fresh-install bullet holds the installed files to the commit its record names — "this repository’s own by SHA-256 at the commit the record names" — and D50’s record names that commit by id beside the three hashes', /\bthis repository's own by SHA-256 at the commit the record names\b/.test(fresh) && /\bto this repository's at [0-9a-f]{7,40} \(bin\/docket\.js [0-9a-f]{8}…, hooks\/hooks\.json [0-9a-f]{8}…, plugin\.json [0-9a-f]{8}…\)/.test(text.D50 || ''), fresh.slice(0, 400)); }
+    ok('the README’s fresh-install bullet holds the installed files to the commit its record names — "this repository’s own by SHA-256 at the commit the record names" — and D50’s record names that commit by id beside the three hashes', /\bthis repository's own by SHA-256 at the commit the record names\b/.test(fresh) && /\bto this repository's at [0-9a-f]{7,40} \((?:bin|core)\/docket\.js [0-9a-f]{8}…, hooks\/hooks\.json [0-9a-f]{8}…, plugin\.json [0-9a-f]{8}…\)/.test(text.D50 || ''), fresh.slice(0, 400)); }
   // the record is held to the bytes: where this history holds a commit D50 names beside three hashes, the three files at
   // that commit hash as recorded; a copy whose history lacks the commit cannot check it, and the detail says which
-  { const recs = [...(text.D50 || '').matchAll(/\bat ([0-9a-f]{7,40}) \(bin\/docket\.js ([0-9a-f]{8})…, hooks\/hooks\.json ([0-9a-f]{8})…, plugin\.json ([0-9a-f]{8})…\)/g)];
+  { const recs = [...(text.D50 || '').matchAll(/\bat ([0-9a-f]{7,40}) \(((?:bin|core)\/docket\.js) ([0-9a-f]{8})…, hooks\/hooks\.json ([0-9a-f]{8})…, plugin\.json ([0-9a-f]{8})…\)/g)];
     const at = (c, f) => { const r = cp.spawnSync('git', ['show', c + ':' + f], { cwd: ROOT }); return r.status === 0 ? require('crypto').createHash('sha256').update(r.stdout).digest('hex').slice(0, 8) : 'unreadable'; };
     const held = recs.map(m => { const there = cp.spawnSync('git', ['cat-file', '-e', m[1] + '^{commit}'], { cwd: ROOT }).status === 0;
-      return { commit: m[1], there, same: there ? at(m[1], 'bin/docket.js') === m[2] && at(m[1], 'hooks/hooks.json') === m[3] && at(m[1], '.claude-plugin/plugin.json') === m[4] : null }; });
+      return { commit: m[1], there, same: there ? at(m[1], m[2]) === m[3] && at(m[1], 'hooks/hooks.json') === m[4] && at(m[1], '.claude-plugin/plugin.json') === m[5] : null }; });
     ok('…and each commit D50’s record names beside three hashes is held to its bytes where this history holds it: the three files at that commit hash as the record says, by SHA-256 of what the commit holds — a copy whose history lacks the commit leaves it unchecked, and says so', recs.length >= 1 && held.every(h => !h.there || h.same), JSON.stringify(held)); }
   ok('the three result rulings, D17, D18 and D19, each carry the date of the run they record: a measurement without its date is a claim with no when', ['D17', 'D18', 'D19'].every(id => /\b20\d\d-\d\d-\d\d\b/.test(text[id] || '')), ['D17', 'D18', 'D19'].map(id => id + ': ' + ((text[id] || '').match(/\b20\d\d-\d\d-\d\d\b/) || ['none'])[0]).join(', '));
   const descs = [plugin.description, market.description].concat((market.plugins || []).map(p => p.description));
   // leading is where a reader meets them: the first sentence that names the judge or the hook names the judge, ahead of the hook
   const leads = d => { const s = d.split(/(?<=[.!?])\s+/).find(x => /\b(?:judge|hook)/i.test(x)) || '', j = s.search(/\bjudge/i), h = s.search(/\bhook|\bbefore an edit/i); return j >= 0 && (h < 0 || j < h); };
   ok('the plugin’s description and the marketplace’s two lead with the judge — the first sentence naming the judge or the hook names the judge, ahead of the hook — and give the hook before an edit after it (D49)', descs.length === 3 && descs.every(d => typeof d === 'string' && leads(d) && d.indexOf('judge') >= 0 && d.indexOf('judge') < d.toLowerCase().indexOf('before an edit')), descs.join('\n'));
+  // a host's web uploader refuses a plugin whose root holds a bin/ directory, since a command-line host adds it to PATH
+  // where no admin sees it: the plugin's tracked files hold none, and the core is at core/docket.js
+  { const ls = cp.spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }), tracked = ls.status === 0 ? ls.stdout.split('\0').filter(Boolean) : fs.readdirSync(ROOT).map(e => fs.statSync(path.join(ROOT, e)).isDirectory() ? e + '/' : e).concat(fs.existsSync(path.join(ROOT, 'core', 'docket.js')) ? ['core/docket.js'] : []);
+    ok('the plugin ships no top-level bin/ directory, which a host’s web uploader refuses, and its core is core/docket.js (D57)', tracked.length > 0 && !tracked.some(f => /^bin\//.test(f)) && tracked.includes('core/docket.js'), tracked.filter(f => /^bin\//.test(f)).join(', ') || 'core/docket.js tracked: ' + tracked.includes('core/docket.js')); }
   const claudeMd = read(path.join(ROOT, 'CLAUDE.md'));
-  ok('CLAUDE.md opens with its reader header, Reader, Purpose and Source within its first paragraph, and says what D6 gives it to say: the repository governs itself, work here with claude --plugin-dir ., run the witness before you stop', /^\*\*Reader\.\*\* [\s\S]+?\*\*Purpose\.\*\* [\s\S]+?\*\*Source\.\*\* /.test((/^# CLAUDE\.md\n\n([\s\S]*?)\n\n/.exec(claudeMd) || [])[1] || '') && /governs itself \(D6\)/.test(claudeMd) && /^    claude --plugin-dir \.$/m.test(claudeMd) && /Before you stop, run both/.test(claudeMd) && /^    node test\/docket\.js /m.test(claudeMd) && /^    node bin\/docket\.js /m.test(claudeMd), claudeMd.slice(0, 300));
+  ok('CLAUDE.md opens with its reader header, Reader, Purpose and Source within its first paragraph, and says what D6 gives it to say: the repository governs itself, work here with claude --plugin-dir ., run the witness before you stop', /^\*\*Reader\.\*\* [\s\S]+?\*\*Purpose\.\*\* [\s\S]+?\*\*Source\.\*\* /.test((/^# CLAUDE\.md\n\n([\s\S]*?)\n\n/.exec(claudeMd) || [])[1] || '') && /governs itself \(D6\)/.test(claudeMd) && /^    claude --plugin-dir \.$/m.test(claudeMd) && /Before you stop, run both/.test(claudeMd) && /^    node test\/docket\.js /m.test(claudeMd) && /^    node core\/docket\.js /m.test(claudeMd), claudeMd.slice(0, 300));
   ok('no .claude/settings.json is tracked or present: the repository governs itself through the plugin at its root, not a settings file, as CLAUDE.md says (D6)', !fs.existsSync(path.join(ROOT, '.claude', 'settings.json')) && sh('git', ['ls-files', '-z', '--', '.claude'], ROOT).stdout === '' && /Add no `\.claude\/settings\.json`/.test(claudeMd), sh('git', ['ls-files', '-z', '--', '.claude'], ROOT).stdout);
   const packsMd = read(path.join(ROOT, 'docs', 'PACKS.md')), form = '<pack> · F<n> · <file:line> · <what> · <fix route>';
   ok('docs/PACKS.md opens with its reader header, Reader, Purpose and Source within its first paragraph, and gives the located-failure form the core holds a verdict to', /^\*\*Reader\.\*\* [\s\S]+?\*\*Purpose\.\*\* [\s\S]+?\*\*Source\.\*\* /.test((/^# PACKS\.md[^\n]*\n\n([\s\S]*?)\n\n/.exec(packsMd) || [])[1] || '') && packsMd.includes('    ' + form + '\n') && read(CORE).includes(form), packsMd.slice(0, 300));
@@ -6338,7 +6342,7 @@ ok('FORMAT.md 7 says why a spec heading is read three levels deep: a cite resolv
 // plugin registers, as the host's does.
 {
   const stubDir = tmpDir('inst-host-'), state = path.join(stubDir, 'state'), log = path.join(stubDir, 'calls.jsonl'), plug = path.join(stubDir, 'plugin');
-  for (const rel of ['bin/docket.js', 'hooks/hooks.json', '.claude-plugin/plugin.json']) { fs.mkdirSync(path.dirname(path.join(plug, rel)), { recursive: true }); fs.copyFileSync(path.join(ROOT, rel), path.join(plug, rel)); }
+  for (const rel of ['core/docket.js', 'hooks/hooks.json', '.claude-plugin/plugin.json']) { fs.mkdirSync(path.dirname(path.join(plug, rel)), { recursive: true }); fs.copyFileSync(path.join(ROOT, rel), path.join(plug, rel)); }
   fs.writeFileSync(path.join(stubDir, 'host.js'), [
     "const fs = require('fs'), path = require('path'), a = process.argv.slice(2), mode = process.env.STAND_IN_MODE || 'ok', st = process.env.STAND_IN_STATE;",
     "fs.appendFileSync(process.env.STAND_IN_LOG, JSON.stringify({ cwd: process.cwd(), argv: a, docket: Object.keys(process.env).filter(k => /^DOCKET_/.test(k)) }) + '\\n');",
@@ -6363,17 +6367,17 @@ ok('FORMAT.md 7 says why a spec heading is read three levels deep: a cite resolv
     "  if (/^\\/constitute/.test(a[1])) {",
     "    say({ type: 'system', subtype: 'init', session_id: 'run-k-1', skills: mode === 'noskill' ? ['other:thing'] : ['the-docket:constitute', 'the-docket:rule', 'the-docket:docket'] });",
     "    const content = [{ type: 'text', text: mode === 'narrated' ? 'Once you answer, I will print the CONSTITUTION — PLEASE CONFIRM block for you to read.' : mode === 'bareheading' ? 'Here is the entry, written by nothing yet.\\n\\n**CONSTITUTION — PLEASE CONFIRM**\\n\\nName: Loan sheet' : 'Here is the entry, written by nothing yet.\\n\\n**CONSTITUTION — PLEASE CONFIRM**\\n\\nName: Loan sheet\\nWhat: A sign-out sheet that lends a laptop to a pupil for one lesson.\\nFor: a school librarian, who knows the catalogue and does not know how a web app is built\\nMust keep: unhurried\\nWill not: lend to two at once · keep a name past the lesson · ask twice\\nPrefix: R' },",
-    "      { type: 'tool_use', name: 'Bash', input: { command: 'node \"/p/bin/docket.js\" append --title \"L1. The constitution\" --body \"The contract.\" --dry-run' } }];",
-    "    if (mode === 'wrote') content.push({ type: 'tool_use', name: 'Bash', input: { command: 'node /p/bin/docket.js constitute --answers a.json' } });",
-    "    if (mode === 'masked') content.push({ type: 'tool_use', name: 'Bash', input: { command: 'node /p/bin/docket.js append --title \"L1. The constitution\" --body \"run it with --dry-run first\"' } });",
+    "      { type: 'tool_use', name: 'Bash', input: { command: 'node \"/p/core/docket.js\" append --title \"L1. The constitution\" --body \"The contract.\" --dry-run' } }];",
+    "    if (mode === 'wrote') content.push({ type: 'tool_use', name: 'Bash', input: { command: 'node /p/core/docket.js constitute --answers a.json' } });",
+    "    if (mode === 'masked') content.push({ type: 'tool_use', name: 'Bash', input: { command: 'node /p/core/docket.js append --title \"L1. The constitution\" --body \"run it with --dry-run first\"' } });",
     "    if (mode === 'stray') fs.writeFileSync('notes.txt', 'the four answers\\n');",
     "    fs.mkdirSync('.claude', { recursive: true }); fs.writeFileSync('.claude/settings.local.json', '{}\\n');",
     "    say({ type: 'assistant', message: { content } });",
     "  } else {",
     "    say({ type: 'system', subtype: 'init', session_id: 'run-e-1', skills: ['the-docket:constitute', 'the-docket:rule', 'the-docket:docket'] });",
 "    if (mode === 'otherevent') hook('SessionStart', LIST);",
-    "    if (mode === 'othercore') { fs.mkdirSync('.docket/other/bin', { recursive: true }); fs.writeFileSync('.docket/other/bin/docket.js', fs.readFileSync(process.env.STAND_IN_CORE, 'utf8') + '\\n'); fs.writeFileSync('.docket/core', path.resolve('.docket/other/bin/docket.js') + '\\n'); }",
-    "    else if (mode === 'otherhooks') { const pr = path.dirname(path.dirname(process.env.STAND_IN_CORE)); for (const d of ['bin', 'hooks', '.claude-plugin']) fs.mkdirSync('.docket/other/' + d, { recursive: true }); fs.copyFileSync(process.env.STAND_IN_CORE, '.docket/other/bin/docket.js'); fs.writeFileSync('.docket/other/hooks/hooks.json', fs.readFileSync(path.join(pr, 'hooks', 'hooks.json'), 'utf8') + '\\n'); fs.copyFileSync(path.join(pr, '.claude-plugin', 'plugin.json'), '.docket/other/.claude-plugin/plugin.json'); fs.writeFileSync('.docket/core', path.resolve('.docket/other/bin/docket.js') + '\\n'); }",
+    "    if (mode === 'othercore') { fs.mkdirSync('.docket/other/core', { recursive: true }); fs.writeFileSync('.docket/other/core/docket.js', fs.readFileSync(process.env.STAND_IN_CORE, 'utf8') + '\\n'); fs.writeFileSync('.docket/core', path.resolve('.docket/other/core/docket.js') + '\\n'); }",
+    "    else if (mode === 'otherhooks') { const pr = path.dirname(path.dirname(process.env.STAND_IN_CORE)); for (const d of ['core', 'hooks', '.claude-plugin']) fs.mkdirSync('.docket/other/' + d, { recursive: true }); fs.copyFileSync(process.env.STAND_IN_CORE, '.docket/other/core/docket.js'); fs.writeFileSync('.docket/other/hooks/hooks.json', fs.readFileSync(path.join(pr, 'hooks', 'hooks.json'), 'utf8') + '\\n'); fs.copyFileSync(path.join(pr, '.claude-plugin', 'plugin.json'), '.docket/other/.claude-plugin/plugin.json'); fs.writeFileSync('.docket/core', path.resolve('.docket/other/core/docket.js') + '\\n'); }",
     "    else if (mode !== 'nocore') { fs.mkdirSync('.docket', { recursive: true }); fs.writeFileSync('.docket/core', process.env.STAND_IN_CORE + '\\n'); }",
     "    for (let k = 0; k < (mode === 'twice' ? 2 : mode === 'nocall' ? 0 : 1); k++) {",
     "      if (mode === 'emptywin') hook('PreToolUse', 'Governed here (DECISIONS.md, app.js:253): no ruling is cited in this window; run docket governs <id> for the one you rely on.');",
@@ -6391,14 +6395,14 @@ ok('FORMAT.md 7 says why a spec heading is read three levels deep: a cite resolv
   ].join('\n') + '\n');
   fs.writeFileSync(path.join(stubDir, 'claude'), '#!/bin/sh\nexec node "' + path.join(stubDir, 'host.js') + '" "$@"\n'); fs.chmodSync(path.join(stubDir, 'claude'), 0o755);
   const run = (mode, extra, state0) => { fs.writeFileSync(state, state0 || 'the-docket-other (user)\n'); fs.writeFileSync(log, '');
-    return cp.spawnSync('sh', [path.join(ROOT, 'test', 'install.sh')], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, outerEnv(), { PATH: stubDir + ':' + process.env.PATH, TMPDIR: tmpDir('inst-'), STAND_IN_MODE: mode, STAND_IN_STATE: state, STAND_IN_LOG: log, STAND_IN_CORE: path.join(plug, 'bin', 'docket.js') }, extra || {}) }); };
+    return cp.spawnSync('sh', [path.join(ROOT, 'test', 'install.sh')], { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, outerEnv(), { PATH: stubDir + ':' + process.env.PATH, TMPDIR: tmpDir('inst-'), STAND_IN_MODE: mode, STAND_IN_STATE: state, STAND_IN_LOG: log, STAND_IN_CORE: path.join(plug, 'core', 'docket.js') }, extra || {}) }); };
   const calls = () => read(log).split('\n').filter(Boolean).map(l => JSON.parse(l));
   // each scratch project's calls, in order: the marketplace and the plugin at its local scope, the run, then both taken away
   const asked = proj => calls().filter(c => path.basename(c.cwd) === proj).map(c => c.argv[0] === '-p' ? '-p' : c.argv.join(' ')).join(' | ');
   const cycle = src => ['plugin marketplace add ' + src + ' --scope local', 'plugin install the-docket@the-docket --scope local -y', '-p', 'plugin uninstall the-docket@the-docket --scope local', 'plugin marketplace remove the-docket --scope local'].join(' | ');
   const sha = f => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   let r = run('ok', { DOCKET_JUDGE: 'caller', DOCKET_TODAY: '2001-01-01' });
-  ok('install.sh installs from this repository by default, prints the host tool as it reports its version and the date, and passes a run whose maker made one edit that changed the asked line of app.js and no other, whose hook printed the governed list for it through the installed core and whose stop was judged — the verdict, the judge’s time and the core with its three files by SHA-256 printed — a dry run of an entry no write, the host’s own settings no file written, exit 0', r.status === 0 && /^installing the-docket@the-docket from AlastairZeved\/The-Docket, at each scratch project's local scope\non the host's command-line tool, version 9\.9\.9 \(stand-in\), \d{4}-\d\d-\d\d\n/.test(r.stdout) && /\(k\) run 1  confirm block reached: yes  a write ran: no   a file written: no  the skill loaded: yes\n/.test(r.stdout) && /\(e\) run 1  edit calls: 1  the asked line changed, alone: yes {4}the pre-edit hook printed the governed list: yes \(1 time\(s\)\)  the stop judged: yes \(a verdict recorded for this session: yes, a block relaying one: no\)\n {13}the verdicts recorded: PASS; the judge ended after 22 seconds\n {13}the core that ran: /.test(r.stdout) && r.stdout.includes(path.join(plug, 'bin', 'docket.js') + ' — bin/docket.js ' + sha(path.join(ROOT, 'bin', 'docket.js')) + " (this checkout's), hooks/hooks.json " + sha(path.join(ROOT, 'hooks', 'hooks.json')) + " (this checkout's), .claude-plugin/plugin.json " + sha(path.join(ROOT, '.claude-plugin', 'plugin.json')) + " (this checkout's)") && /\(k\) constitute  1 of 1/.test(r.stdout) && /\(e\) edit, stop  1 of 1/.test(r.stdout) && /plugin state as the run found it: yes$/m.test(r.stdout) && r.stderr === '', r.status + '\n' + r.stdout + r.stderr);
+  ok('install.sh installs from this repository by default, prints the host tool as it reports its version and the date, and passes a run whose maker made one edit that changed the asked line of app.js and no other, whose hook printed the governed list for it through the installed core and whose stop was judged — the verdict, the judge’s time and the core with its three files by SHA-256 printed — a dry run of an entry no write, the host’s own settings no file written, exit 0', r.status === 0 && /^installing the-docket@the-docket from AlastairZeved\/The-Docket, at each scratch project's local scope\non the host's command-line tool, version 9\.9\.9 \(stand-in\), \d{4}-\d\d-\d\d\n/.test(r.stdout) && /\(k\) run 1  confirm block reached: yes  a write ran: no   a file written: no  the skill loaded: yes\n/.test(r.stdout) && /\(e\) run 1  edit calls: 1  the asked line changed, alone: yes {4}the pre-edit hook printed the governed list: yes \(1 time\(s\)\)  the stop judged: yes \(a verdict recorded for this session: yes, a block relaying one: no\)\n {13}the verdicts recorded: PASS; the judge ended after 22 seconds\n {13}the core that ran: /.test(r.stdout) && r.stdout.includes(path.join(plug, 'core', 'docket.js') + ' — core/docket.js ' + sha(path.join(ROOT, 'core', 'docket.js')) + " (this checkout's), hooks/hooks.json " + sha(path.join(ROOT, 'hooks', 'hooks.json')) + " (this checkout's), .claude-plugin/plugin.json " + sha(path.join(ROOT, '.claude-plugin', 'plugin.json')) + " (this checkout's)") && /\(k\) constitute  1 of 1/.test(r.stdout) && /\(e\) edit, stop  1 of 1/.test(r.stdout) && /plugin state as the run found it: yes$/m.test(r.stdout) && r.stderr === '', r.status + '\n' + r.stdout + r.stderr);
   { const pe = calls().find(c => c.argv[0] === '-p' && path.basename(c.cwd) === 'e-project'), pk = calls().find(c => c.argv[0] === '-p' && path.basename(c.cwd) === 'k-project'), flag = (c, f) => c ? c.argv[c.argv.indexOf(f) + 1] : undefined;
     const common = c => !!c && flag(c, '--output-format') === 'stream-json' && c.argv.includes('--verbose') && c.argv.includes('--include-hook-events') && flag(c, '--permission-mode') === 'acceptEdits' && flag(c, '--max-turns') === '12';
     ok('…the host was asked, in each scratch project and at its local scope, to add the published repository as the marketplace and install the-docket from it, then the run, then to uninstall it and remove the marketplace: the teardown ran, and the state read after is the state read before because of it', asked('k-project') === cycle('AlastairZeved/The-Docket') && asked('e-project') === cycle('AlastairZeved/The-Docket') && read(state) === 'the-docket-other (user)\n', asked('k-project') + '\n' + asked('e-project') + '\n' + read(state));
@@ -6428,9 +6432,9 @@ ok('FORMAT.md 7 says why a spec heading is read three levels deep: a cite resolv
   r = run('nocall');
   ok('…nor a maker that made no edit call at all, the hook never asked and the stop judged all the same: (e) 0 of 1, exit 1', r.status === 1 && /edit calls: 0  the asked line changed, alone: no {5}the pre-edit hook printed the governed list: no  \(0 time\(s\)\)  the stop judged: yes /.test(r.stdout) && /\(e\) edit, stop  0 of 1/.test(r.stdout), r.status + '\n' + r.stdout + r.stderr);
   r = run('othercore');
-  ok('…nor a core that ran in the project and is not this checkout’s: its docket.js hashes to another tree’s, its hooks.json and plugin.json are not beside it — printed as such, and no pass, since the install measured is this tree’s: (e) 0 of 1, exit 1', r.status === 1 && /the core that ran: \S*\/\.docket\/other\/bin\/docket\.js — bin\/docket\.js [0-9a-f]{64} \(not this checkout's\), hooks\/hooks\.json unreadable \(not this checkout's\), \.claude-plugin\/plugin\.json unreadable \(not this checkout's\)$/m.test(r.stdout) && /the pre-edit hook printed the governed list: yes \(1 time\(s\)\)  the stop judged: yes /.test(r.stdout) && /\(e\) edit, stop  0 of 1/.test(r.stdout), r.status + '\n' + r.stdout + r.stderr);
+  ok('…nor a core that ran in the project and is not this checkout’s: its docket.js hashes to another tree’s, its hooks.json and plugin.json are not beside it — printed as such, and no pass, since the install measured is this tree’s: (e) 0 of 1, exit 1', r.status === 1 && /the core that ran: \S*\/\.docket\/other\/core\/docket\.js — core\/docket\.js [0-9a-f]{64} \(not this checkout's\), hooks\/hooks\.json unreadable \(not this checkout's\), \.claude-plugin\/plugin\.json unreadable \(not this checkout's\)$/m.test(r.stdout) && /the pre-edit hook printed the governed list: yes \(1 time\(s\)\)  the stop judged: yes /.test(r.stdout) && /\(e\) edit, stop  0 of 1/.test(r.stdout), r.status + '\n' + r.stdout + r.stderr);
   r = run('otherhooks');
-  ok('…nor a core whose docket.js is this checkout’s beside a hooks.json that is not, its plugin.json this checkout’s: the pass requires all three, and one file of another tree fails it — each printed as it is, (e) 0 of 1, exit 1', r.status === 1 && /the core that ran: \S*\/\.docket\/other\/bin\/docket\.js — bin\/docket\.js [0-9a-f]{64} \(this checkout's\), hooks\/hooks\.json [0-9a-f]{64} \(not this checkout's\), \.claude-plugin\/plugin\.json [0-9a-f]{64} \(this checkout's\)$/m.test(r.stdout) && /\(e\) edit, stop  0 of 1/.test(r.stdout), r.status + '\n' + r.stdout + r.stderr);
+  ok('…nor a core whose docket.js is this checkout’s beside a hooks.json that is not, its plugin.json this checkout’s: the pass requires all three, and one file of another tree fails it — each printed as it is, (e) 0 of 1, exit 1', r.status === 1 && /the core that ran: \S*\/\.docket\/other\/core\/docket\.js — core\/docket\.js [0-9a-f]{64} \(this checkout's\), hooks\/hooks\.json [0-9a-f]{64} \(not this checkout's\), \.claude-plugin\/plugin\.json [0-9a-f]{64} \(this checkout's\)$/m.test(r.stdout) && /\(e\) edit, stop  0 of 1/.test(r.stdout), r.status + '\n' + r.stdout + r.stderr);
   r = run('unjudged');
   ok('…nor a hook that printed beside a stop no judge recorded for and nothing blocked: (e) 0 of 1, exit 1', r.status === 1 && /printed the governed list: yes \(1 time\(s\)\)  the stop judged: no  \(a verdict recorded for this session: no, a block relaying one: no\)\n {13}the verdicts recorded: none; the judge not logged\n/.test(r.stdout) && /\(e\) edit, stop  0 of 1/.test(r.stdout), r.status + '\n' + r.stdout + r.stderr);
   r = run('noverdict');

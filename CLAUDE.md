@@ -5,7 +5,7 @@ repository's rulings or the checks it runs before a stop. **Purpose.** Work on t
 from the working tree, cite what a line relies on, record a decision as a ruling, and run the witness before you stop.
 **Source.** D6 in `docs/DECISIONS.md`.
 
-This repository governs itself (D6). `docs/DECISIONS.md` is its ledger, prefix `D`; `bin/docket.js` cites the rulings
+This repository governs itself (D6). `docs/DECISIONS.md` is its ledger, prefix `D`; `core/docket.js` cites the rulings
 it implements, and the plugin it builds runs on this tree as it would on any other.
 
 Work here with the plugin loaded from the working tree:
@@ -20,7 +20,7 @@ given its one permission by the hook that starts it (D37).
 Before you stop, run both of these and read what they print; CI runs the same two:
 
     node test/docket.js     # the witness of the core, several minutes; exit 1 names each failure
-    node bin/docket.js      # the docket's check of this repository's ledger and cites
+    node core/docket.js      # the docket's check of this repository's ledger and cites
 
 The witness builds its scratch projects in the temporary directory, which must lie outside any repository and
 beneath no ledger; it refuses otherwise, and names `TMPDIR` (D6).

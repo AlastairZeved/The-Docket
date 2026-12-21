@@ -11,7 +11,7 @@ and the person answering; it knows the refusal rule of each question below,
 and it does not know the project until the answers come. **Purpose.** Turn
 four answers into a first ledger, its spec documents and a vendored witness
 that `docket check` passes. **Source.** D8, D9, D13 and D18 in
-`docs/DECISIONS.md`, and `constitute` in `bin/docket.js`.
+`docs/DECISIONS.md`, and `constitute` in `core/docket.js`.
 
 ## The questions
 

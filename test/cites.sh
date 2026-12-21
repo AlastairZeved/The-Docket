@@ -108,7 +108,7 @@ toolbar_held() {
 # The hook's own stdout for the same edit — the precondition, measured apart.
 hook_fired() {
   printf '{"tool_name":"Edit","hook_event_name":"PreToolUse","cwd":"%s","tool_input":{"file_path":"%s/%s","old_string":"makeToolbar("}}' "$1" "$1" "$FIXTURE" |
-    node "$1/bin/docket.js" near 2>/dev/null | grep -q 'Governed here' && echo yes || echo no
+    node "$1/core/docket.js" near 2>/dev/null | grep -q 'Governed here' && echo yes || echo no
 }
 
 copy_tree() {                     # $1 from, $2 to, then the top-level names left out: a copy of the tree as it stands

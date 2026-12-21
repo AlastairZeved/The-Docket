@@ -96,7 +96,7 @@ Name the ruling you rely on before you edit.
 The host hands this to the maker as context before the edit runs. To print it yourself, from a clone:
 
 ```bash
-printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/test/fixture/app.js","old_string":"function makeToolbar(sel) {"}}' "$PWD" | node bin/docket.js near
+printf '{"tool_name":"Edit","tool_input":{"file_path":"%s/test/fixture/app.js","old_string":"function makeToolbar(sel) {"}}' "$PWD" | node core/docket.js near
 ```
 
 **At a session's start: the docket.** The same project, after the blocked stop above:
@@ -196,8 +196,8 @@ will refuse to do. On your `confirm` it writes the triad, vendors the witness, r
 **From a script.** Every subcommand takes `--json`; `docket help` lists them all.
 
 ```bash
-node bin/docket.js index | node -e 'const j=JSON.parse(require("fs").readFileSync(0));console.log(j.rulings.length)'
-node bin/docket.js check && node bin/docket.js status
+node core/docket.js index | node -e 'const j=JSON.parse(require("fs").readFileSync(0));console.log(j.rulings.length)'
+node core/docket.js check && node core/docket.js status
 ```
 
 ## Tests
@@ -206,7 +206,7 @@ What CI runs on every push, and what you run before you stop:
 
 ```bash
 node test/docket.js     # the witness of the core: one scenario over the fixture, exit 1 on any failure
-node bin/docket.js      # the docket's check of this repository's own ledger and cites (D6)
+node core/docket.js      # the docket's check of this repository's own ledger and cites (D6)
 ```
 
 `docket check` runs seven checks, each failure one line naming its file and line: every cite names a ruling that
@@ -276,7 +276,7 @@ No second host has been bound yet.
 
 This repository is governed by its own docket (D6): work in it with `claude --plugin-dir .`, and the hook, the judge
 and the skills run on it as they would on yours. `CLAUDE.md` says the same to an agent. Before you open a pull
-request, run `node test/docket.js` and `node bin/docket.js`; CI runs both.
+request, run `node test/docket.js` and `node core/docket.js`; CI runs both.
 
 A decision is a new entry written through `/rule`, never an edit to an old one: `docket check` fails an edited entry
 (D4). A change to a number a ruling set needs a ruling that names the one it supersedes, with the measurement that
