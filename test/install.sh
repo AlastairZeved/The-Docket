@@ -144,7 +144,7 @@ provenance() { node -e '
     let core = ""; try { core = fs.readFileSync(crumb, "utf8").trim(); } catch (e) { /* none */ }
     if (!core) { process.stdout.write("none"); process.exit(0); }
     const root = path.dirname(path.dirname(core)), sha = f => { try { return crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"); } catch (e) { return "unreadable"; } };
-    const files = [["bin/docket.js", core], ["hooks/hooks.json", path.join(root, "hooks", "hooks.json")], [".claude-plugin/plugin.json", path.join(root, ".claude-plugin", "plugin.json")]];
+    const files = [["core/docket.js", core], ["hooks/hooks.json", path.join(root, "hooks", "hooks.json")], [".claude-plugin/plugin.json", path.join(root, ".claude-plugin", "plugin.json")]];
     process.stdout.write(core + " — " + files.map(([rel, f]) => { const h = sha(f); return rel + " " + h + (h === sha(path.join(repo, rel)) ? " (this checkout'"'"'s)" : " (not this checkout'"'"'s)"); }).join(", "));
   ' "$1" "$2" 2>/dev/null || echo none; }
 # A command's segments as the shell runs them, as test/judge.sh reads them: split at |, ; and & and a line break outside

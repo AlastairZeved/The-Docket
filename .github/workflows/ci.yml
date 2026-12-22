@@ -20,7 +20,7 @@ jobs:
       - name: The witness
         run: node test/docket.js
       - name: The docket (D6)
-        run: node bin/docket.js
+        run: node core/docket.js
         env:
           # the commit before the push (or the base of the pull request): check 7 compares with it, so an amendment inside
           # a range of pushed commits is seen, not only the tip's parent; on this step alone, since the witness's checks run

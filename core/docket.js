@@ -722,19 +722,19 @@ function loadContext(root, opts) {
 let selfText = null;
 function isSelfCopy(filePath) {
   if (path.basename(filePath) !== 'docket.js') return false;
-  // The program itself: governed when it is the core at bin/docket.js, which its own repository's ledger
+  // The program itself: governed when it is the core at core/docket.js (D57), which its own repository's ledger
   // governs (D6); the witness when it runs from anywhere else, which is where vendor put it.
-  if (path.resolve(filePath) === path.resolve(__filename)) return path.basename(path.dirname(__filename)) !== 'bin';
+  if (path.resolve(filePath) === path.resolve(__filename)) return path.basename(path.dirname(__filename)) !== 'core';
   if (selfText === null) selfText = normEol(readText(__filename));
   try { return normEol(readText(filePath)) === selfText; } catch (e) { return false; }
 }
 // A docket core of some version opens as this file opens: its first three lines this file's, the third naming the program.
 function coreOpening(t) { return t.split('\n', 3).join('\n'); }
-// A docket.js outside bin/ that opens as this program opens and differs after it is a copy of another version of the core — a
+// A docket.js outside core/ that opens as this program opens and differs after it is a copy of another version of the core — a
 // witness vendored before the plugin moved on. It is governed like any file, so its cites fail, and each failure line names it
-// and the command that vendors again (FORMAT.md 8). A core at bin/ is its own repository's, which its own ledger governs (D6).
+// and the command that vendors again (FORMAT.md 8). A core at core/ is its own repository's, which its own ledger governs (D6).
 function isCoreCopy(filePath) {
-  if (path.basename(filePath) !== 'docket.js' || path.basename(path.dirname(filePath)) === 'bin' || path.resolve(filePath) === path.resolve(__filename)) return false;
+  if (path.basename(filePath) !== 'docket.js' || path.basename(path.dirname(filePath)) === 'core' || path.resolve(filePath) === path.resolve(__filename)) return false;
   if (selfText === null) selfText = normEol(readText(__filename));
   try { const t = normEol(readText(filePath)); return t !== selfText && coreOpening(t) === coreOpening(selfText); } catch (e) { return false; }
 }
@@ -2246,7 +2246,7 @@ function readAnswers(argv) {
 }
 function fillTemplate(file, vars) {
   const p = path.join(__dirname, '..', 'templates', file);
-  if (!isFile(p)) die('constitute: templates/' + file + ' is not beside this file\'s bin/ — constitute runs from the plugin; the vendored witness at test/docket.js is the witness and carries no templates', 2);
+  if (!isFile(p)) die('constitute: templates/' + file + ' is not beside this file\'s core/ — constitute runs from the plugin; the vendored witness at test/docket.js is the witness and carries no templates', 2);
   return readText(p).replace(/\{\{(\w+)\}\}/g, (m, k) => {
     if (!Object.prototype.hasOwnProperty.call(vars, k)) die('constitute: templates/' + file + ' names {{' + k + '}}, which constitute does not fill', 2);
     return vars[k];
@@ -2348,7 +2348,7 @@ function intake(argv) {
   const which = argv._[1];
   if (!which || !/^(rule|constitute)$/.test(which)) die('intake: which one — docket intake rule | docket intake constitute', 2);
   const p = path.join(__dirname, '..', 'intake', which.toUpperCase() + '.md');
-  if (!isFile(p)) die('intake: intake/' + which.toUpperCase() + '.md is not beside this file\'s bin/ — the intakes live in the plugin; the vendored witness at test/docket.js carries none', 2);
+  if (!isFile(p)) die('intake: intake/' + which.toUpperCase() + '.md is not beside this file\'s core/ — the intakes live in the plugin; the vendored witness at test/docket.js carries none', 2);
   const text = readText(p);
   if (argv.json) { out(JSON.stringify({ intake: which, file: 'intake/' + which.toUpperCase() + '.md', text }, null, 2)); return 0; }
   out(text);
@@ -2922,7 +2922,7 @@ function stop(argv) {
 // says so, as intake does.
 function besideMe(dir, file, what) {
   const p = path.join(__dirname, '..', dir, file);
-  if (!isFile(p)) die(what + ': ' + dir + '/' + file + ' is not beside this file\'s bin/ — it lives in the plugin; the vendored witness at test/docket.js carries none', 2);
+  if (!isFile(p)) die(what + ': ' + dir + '/' + file + ' is not beside this file\'s core/ — it lives in the plugin; the vendored witness at test/docket.js carries none', 2);
   return p;
 }
 function protocol(argv) {
@@ -2940,7 +2940,7 @@ function pack(argv) {
   const dir = path.join(__dirname, '..', 'packs');
   if (has(argv, '--list') && argv._.length > 1) die('pack: --list prints every pack and takes no name; name the packs without it', 2);   // an argument accepted and ignored is a silence
   if (has(argv, '--list') || argv._.length < 2) {   // a name given, even an empty one, is read as a name below
-    if (!isDir(dir)) die('pack: packs/ is not beside this file\'s bin/ — the packs live in the plugin; the vendored witness at test/docket.js carries none', 2);
+    if (!isDir(dir)) die('pack: packs/ is not beside this file\'s core/ — the packs live in the plugin; the vendored witness at test/docket.js carries none', 2);
     const files = packFiles(dir), names = files.filter(f => PACK_NAME.test(f.replace(/\.md$/, '')));
     // a file whose name no pack can have is not listed, and said: `pack` refuses that name, and a verdict cannot name it (PACKS.md)
     for (const f of files) if (!names.includes(f)) process.stderr.write('pack: packs/' + f + ' is not listed: a pack is named in lowercase letters, digits and hyphens, opening with a letter (docs/PACKS.md)\n');

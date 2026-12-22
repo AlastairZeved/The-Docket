@@ -11,7 +11,7 @@ it knows the ledger's grammar through `docket`, and it does not know which
 rulings a change touches until `docket query` shows them. **Purpose.** Turn
 one decision into one entry the ledger accepts: five questions, a confirm only
 the person gives, and one `docket append`. **Source.** D8, D13 and D18 in
-`docs/DECISIONS.md`, and `append` in `bin/docket.js`.
+`docs/DECISIONS.md`, and `append` in `core/docket.js`.
 
 ## The questions
 
