@@ -285,7 +285,10 @@ argument.
 
 ## License and contact
 
-MIT — see `LICENSE`. Issues and pull requests: [AlastairZeved/The-Docket](https://github.com/AlastairZeved/The-Docket),
+MIT — see `LICENSE`. The plugin collects no data; the [Privacy Policy](PRIVACY.md) says what it stores on your machine
+and what the judge sends to your model provider, and the [Terms of Service](TERMS.md) what using it involves.
+
+Issues and pull requests: [AlastairZeved/The-Docket](https://github.com/AlastairZeved/The-Docket),
 maintained by [@AlastairZeved](https://github.com/AlastairZeved).
 
 ## Measured Results
