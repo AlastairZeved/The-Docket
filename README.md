@@ -144,7 +144,7 @@ though the limit of how large it can be before an agent thrashes is untested.
 ### The judge
 
 A stop hook. When the agent declares work done, a headless session of its own reads the diff against the rulings and
-returns PASS, FAIL or STALE. A FAIL blocks the stop, and the maker is told the ruling, the file and line, whether the
+returns PASS or FAIL. A FAIL blocks the stop, and the maker is told the ruling, the file and line, whether the
 ruling's reason still holds, and how to fix. Beside it runs a PreToolUse hook that prints the rulings governing the ±20
 lines about to be edited; it functions to inform, never to block.
 
@@ -229,13 +229,13 @@ host has been bound yet.
 
 ## Caveats
 
-This was built, tested, and used mostly with Claude Code. It has been repackaged since then in accordance with an
-Agent Plugins 1.0.0 manifest and used ongoing with Hermes Agent, but if your agent does not configure hooks it may not
-work as intended.
+This was built, tested, and used mostly with Claude Code. It has been repackaged since then according with an Agent
+Plugins 1.0.0 manifest and used ongoing with Hermes Agent, but if you're agent does not configure hooks it may not work
+as intended.
 
-Some models (dumb ones) will attempt to modify CI tests in order to brute-force a passing result on branches that
-ordinarily would have failed CI. Keep an eye on your agent, always double-check its work, and watch for any updates or
-modifications to CI it may have made — especially when no new owner rules or decisions were made.
+Some models (dumb ones) will attempt to modify CI tests in order to brute force a passing result on branches that
+ordinarily would have failed CI. Keep an eye on your agent, always double check its work, and watch for any updates or
+modifications to CI it may have made - especially when no new owner rules or decisions were made.
 
 ## FAQ
 
