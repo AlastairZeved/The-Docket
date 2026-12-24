@@ -39,7 +39,7 @@ CI.
 
 ## Purpose
 
-Stop a coding agent from silently undoing decisions that were already argued and  recorded.
+Stop a coding agent from silently undoing decisions that were already argued and recorded.
 
 AI-agent value-add: This is the missing layer for agentic coding: memory files and CLAUDE.md store facts; they can't
 say "R7 partially reverses R6" and they're never red in CI because CI isn't faithfully tracking every decision made.
@@ -81,9 +81,7 @@ node core/docket.js      # the docket's check of this repository's own ledger an
 `docket check` runs seven checks, each failure one line naming its file and line: every cite names a ruling that
 exists; numbering runs without a gap; every `UIUX §x` and `PRD §x` cite names a heading; the `bare-§` count stays
 within its recorded allowance; every edge points at an earlier ruling; entries after the contract line satisfy the
-header contract; and no committed entry was edited (`docs/FORMAT.md`, section 13). Four scripts measure what depends
-on the host and its model. Each needs claude and credentials, so none runs in CI; each prints what it measured, and
-its result is recorded in the ledger:
+header contract; and no committed entry was edited (`docs/FORMAT.md`, section 13).
 
 Four scripts measure what depends on the host and its model. Each needs claude and credentials, so none runs in CI;
 each prints what it measured, and its result is recorded in the ledger:
