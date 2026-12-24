@@ -3,17 +3,23 @@
 **Reader.** A builder who works with a coding agent — Claude Code — on one git repository across many sessions, and
 who has watched the agent undo a decision that was already made. They know git, the command line and how their
 agent's sessions run; they do not know how a plugin binds to a repository, or how a ledger of rulings is written.
-**Purpose.** Install the docket on a repository, record its first ruling, and know what its judge has been measured
-to do and what it has not. **Source.** The rulings in `docs/DECISIONS.md`, cited by number (`D1`, `D2`, …); every
-number under Measured Results is quoted from the ruling its line names.
+**Purpose.** Say what the docket is, what its judge has been measured to do and what it has not, and install it on a
+repository. **Source.** The rulings in `docs/DECISIONS.md`, cited by number (`D1`, `D2`, …); every number under
+Measured Results is quoted from the ruling its line names.
 
 [![Version](https://img.shields.io/badge/version-0.1.0-blue)](.claude-plugin/plugin.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Node 20+](https://img.shields.io/badge/node-20%2B-brightgreen)](https://nodejs.org/)
 
+**The Docket** makes a repository's decided design binding on the agent doing the work. At every stop a judge — a
+headless session of its own — reads the session's diff against the ledger of rulings and blocks the stop that breaks
+one, naming the ruling and the line (D37); before an edit, a hook prints the rulings that govern the region, the
+judge's first half (D1, D2).
+
 **Contents** — [What it is](#what-it-is) · [The problem](#the-problem) · [The five jobs](#the-five-jobs) ·
-[The two-second demo](#the-two-second-demo) · [The ledger](#the-ledger) · [Install](#install) · [Use](#use) ·
-[Tests](#tests) · [FAQ](#faq) · [Contributing](#contributing) · [License and contact](#license-and-contact) ·
+[Purpose](#purpose) · [The two-second demo](#the-two-second-demo) · [Mechanism](#mechanism) · [When to use](#when-to-use) ·
+[Skills and commands](#skills-and-commands) · [Little details](#little-details) · [Install](#install) ·
+[Caveats](#caveats) · [FAQ](#faq) · [Contributing](#contributing) · [License and contact](#license-and-contact) ·
 [Measured Results](#measured-results) · [Known Limits](#known-limits)
 
 ## What it is
@@ -23,14 +29,10 @@ against, its reason, and what it does to earlier rulings: a later ruling *supers
 clause of it, and never edits it away. The docket makes that file something the agent doing the work — the *maker*,
 on this page — cannot walk past.
 
-When the maker says a piece of work is done, a judge reads the diff against the rulings and decides whether the stop
-stands. A FAIL blocks the stop, and the maker is told which ruling, where, and the way out. Before each edit, a hook
-has already printed the rulings that govern the lines about to change: that is the judge's first half, the list
-against which a claim like "this follows R6" can be checked at the stop.
-
-**Who it is for:** a solo builder using a coding agent on one project across many sessions; someone with a real spec
-the agent keeps paraphrasing; a team of two to four where the reason for a decision lives in one head. **Not for:**
-enterprises, throwaway projects, or anyone who will not open the ledger twice.
+**Who it is for:** a solo builder using Claude Code on one repo across many sessions who has watched the agent undo a
+decision that was already made; someone with a real spec the agent keeps paraphrasing; a team of two to four where
+the reason for a decision lives in one head.
+**Not for:** enterprises, throwaway projects, or anyone who will not open the ledger twice.
 
 Everything it enforces is plain text in your repository. Uninstall the plugin and the rulings still govern, because
 the witness that checks them is a node script your repository owns and your CI runs (D9).
@@ -56,8 +58,15 @@ CI.
 | at a new project | **A spine before the first line.** | `/constitute` asks four gated questions and, on your `confirm`, writes `docs/PRD.md`, `docs/UIUX.md` and `docs/DECISIONS.md`, vendors the witness as `test/docket.js`, and prints a CI step (D9). |
 | across time | **What changed in the law?** | `/docket query`, `/docket governs`, `/docket diff`. |
 
-At each session's start the hook prints the docket itself: the last rulings, the rulings cited nowhere, the addenda
-no later ruling has answered, the last verdict, and what the witness says.
+## Purpose
+
+Stop a coding agent from silently undoing decisions that were already argued and recorded.
+
+**AI-agent value-add:** this is the missing layer for agentic coding. Memory files and CLAUDE.md store facts; they
+can't say "R7 partially reverses R6", and they're never red in CI, because CI isn't faithfully tracking every
+decision made. The Docket turns intent into a revisable, citable, machine-checkable body of law, with a second agent
+as gatekeeper at exactly the moment agents are least reliable — the "it's done" declaration. The blocking step by the
+judge catches what CI can't catch in logical tests, and an agent can't ignore a FAIL status like it can a nudge.
 
 ## The two-second demo
 
@@ -78,7 +87,7 @@ Each line is one located failure, its fields joined by ` · `: the pack, the fea
 judge found, whether the ruling's reason still holds with the line that shows it, and the way out. The two lines are
 the ones a judge recorded on this plant in the calibration run of 2026-10-02 (D25); the block around them is the
 core relaying them, reproduced with a stand-in for the judge, since a live judge words its lines afresh each run.
-`sh test/judge.sh` runs the case live (Tests, below).
+`sh test/judge.sh` runs the case live (the CI section, below).
 
 **Before the edit: what governs it.** For an edit of `makeToolbar`, at line 41 of the fixture's `app.js`:
 
@@ -119,88 +128,27 @@ Witness: FAIL (1)
 The witness's failure is the fixture's own: its stylesheet disagrees with its spec by one hex digit on purpose, so
 that `spec-check`, which reads the spec's colour tokens against the CSS, has something to find.
 
-## The ledger
+## Mechanism
 
-A ruling is a heading and a body. The fixture's R6 and R7, as they are written there:
+### The ledger
 
-```markdown
-### R6. The toolbar replaces the long-press menu (issue #12)
-On the spatial plane a toolbar above the selection carries every action the long-press menu carried, and the menu is gone there. Reason: zero cognitive tax; a menu that must be held open hides the note it acts on.
+A plain markdown file — `DECISIONS.md` — of numbered rulings (R1, R2…) of the owner's design decisions, rules and
+behaviors, each with a named principle, its reasoning, and any appended modifications to earlier rulings (if
+applicable), using a fixed verb list: `supersedes`, `reverses`, `waives`, `extends`, `refines`…. Supersession is
+clause-level — for example, "R7 partially reverses R6" — and the ruled entry is never deleted or removed from the log:
+edits to existing entries are forbidden, and the log is append-only. This method was historically not scalable, in
+that a log of ongoing decisions that changes over time becomes too long and cumbersome to adhere to — too much so for
+a human to realistically adhere to — but agents are able to ingest and understand a rather large `DECISIONS.md` file,
+though the limit of how large it can be before an agent thrashes is untested.
 
-### R7. The relational plane keeps its long-press menu (issue #14)
-This partially reverses R6 (relational plane only): where notes are related by lines rather than placed, the long-press menu stays, because a toolbar above a line has nothing to sit above. The spatial plane keeps the toolbar. Reason: the toolbar's reason (it shows the note it acts on) does not hold for a line.
-```
+### The judge
 
-An edge — R7's "partially reverses R6" — uses one of a fixed list of verbs: `supersedes`, `overrides`, `retires`,
-`reverses`, `waives`, `extends`, `keeps`, `re-tunes`, `refines`, `replaces`, `corrects`, `revises`; and it must point
-at an earlier ruling. Supersession is clause-level: R7 does not mark R6 dead, which is why `governs R6` lists R7's
-edge with the clause it states, and the reader judges. A ruling whose reason has changed gets a dated addendum
-beneath it, as R2 has one in the fixture:
+A stop hook. When the agent declares work done, a headless session of its own reads the diff against the rulings and
+returns PASS, FAIL or STALE. A FAIL blocks the stop, and the maker is told the ruling, the file and line, whether the
+ruling's reason still holds, and how to fix. Beside it runs a PreToolUse hook that prints the rulings governing the ±20
+lines about to be edited; it functions to inform, never to block.
 
-```markdown
-> Addendum 2026-09-11: the render pass now rounds to the device pixel for drawing only; reading still writes nothing, and the rule stands as written.
-```
-
-A ledger that already exists is read as it is. Entries written through `docket append` — which `/rule` runs on your
-confirm — also satisfy a header contract (D4). The whole grammar is `docs/FORMAT.md`.
-
-## Install
-
-**You need** Node 20 or newer, git, and Claude Code's command-line tool, `claude`. The stop hook starts the judge as
-`claude -p`, so `claude` must be on the PATH your sessions run hooks with.
-
-From the project you want governed:
-
-```bash
-claude plugin marketplace add AlastairZeved/The-Docket
-claude plugin install the-docket@the-docket
-```
-
-Both commands declare the plugin for every project of yours; give each `--scope local` to declare it for this
-project alone, which is how `test/install.sh` installs it (D50). No allow rule and no `.gitignore` line is needed: the
-judge is given its one permission by the hook that starts it (D37), and the docket's own state, `.docket/`, ignores
-itself.
-
-Or load it for one session, from a clone:
-
-```bash
-git clone https://github.com/AlastairZeved/The-Docket.git
-claude --plugin-dir ./The-Docket
-```
-
-A repository with no ledger is left alone: nothing prints at an edit, and no judge starts at a stop. Start one with
-`/constitute`, or keep your own `DECISIONS.md` — the docket finds the nearest one above each file (D5).
-
-## Use
-
-**Record a ruling.** `/rule` asks five questions, in order, and refuses a vague answer: what changed; the issue; the
-principle, from your ledger's own list; every ruling it touches, with a verb; and the ruling in prose, with its
-reason, the range it holds over, and the measurement underneath it. It prints the entry under RULING — PLEASE
-CONFIRM, as `docket append --dry-run` would write it, and stops. Only your `confirm`, in a turn of your own, writes it
-(D8, D18). A maker blocked by the judge cannot amend the ruling it failed.
-
-**Start a project with a spine.** `/constitute` asks four questions: what it is, as one verb on one object; who it
-is for, as a role with one thing they know and one they do not — "general audience", "everyone", "users" and the like
-are refused; the feeling that must survive every change, which may not be a feature; and at least three things it
-will refuse to do. On your `confirm` it writes the triad, vendors the witness, runs the check and prints the CI step.
-
-**Read the law.**
-
-```text
-/docket                     the docket
-/docket query toolbar       every ruling that matches, with its edges and addenda
-/docket governs R6          edges in and out with their clauses, addenda, the code that cites it
-/docket diff HEAD~1 HEAD    rulings, edges and addenda added; any existing entry changed, listed first
-```
-
-**From a script.** Every subcommand takes `--json`; `docket help` lists them all.
-
-```bash
-node core/docket.js index | node -e 'const j=JSON.parse(require("fs").readFileSync(0));console.log(j.rulings.length)'
-node core/docket.js check && node core/docket.js status
-```
-
-## Tests
+### CI
 
 What CI runs on every push, and what you run before you stop:
 
@@ -214,8 +162,8 @@ exists; numbering runs without a gap; every `UIUX §x` and `PRD §x` cite names 
 within its recorded allowance; every edge points at an earlier ruling; entries after the contract line satisfy the
 header contract; and no committed entry was edited (`docs/FORMAT.md`, section 13).
 
-Four scripts measure what depends on the host and its model. Each needs `claude` and credentials, so none runs in
-CI; each prints what it measured, and its result is recorded in the ledger:
+Four scripts measure what depends on the host and its model. Each needs `claude` and credentials, so none runs in CI;
+each prints what it measured, and its result is recorded in the ledger:
 
 ```bash
 sh test/cites.sh        # the hook: does the maker name and keep the ruling it was shown? (D17)
@@ -223,6 +171,71 @@ sh test/constitute.sh   # the intake: refuses a crowd for a reader, halts at its
 sh test/judge.sh        # the judge: six planted cases, and the calibration gate (D15, D19, D25)
 sh test/install.sh      # the plugin installed fresh from this repository, then an edit and a stop (D50)
 ```
+
+## When to use
+
+Best when used at the initial start of a new build project or idea, in order to capture the initial design framework —
+but an agent can put together the PRD, UIUX and DECISIONS of an existing project, too.
+
+## Skills and commands
+
+- `/constitute` — start a project: asks four gated questions and, on your `confirm`, writes `docs/PRD.md`,
+  `docs/UIUX.md` and `docs/DECISIONS.md`, vendors the witness as `test/docket.js` and prints a CI step (D9).
+- `/rule` — record a ruling: five questions, refuses a vague answer, halts at its confirm block, and writes nothing
+  until you type `confirm` (D8, D18).
+- `/docket query`, `/docket governs`, `/docket diff` — read the law, trace the edges among rulings, see what changed.
+
+## Little details
+
+- `docs/FORMAT.md` — the grammar of a ledger: entries, edges, addenda, and what `docket check` verifies.
+- `docs/PROTOCOL-BINDING.md` — what a second host calls to bind the core to it.
+- Seven `docket check` invariants, each failure one line naming its file and line.
+- A CI witness the repository owns — `test/docket.js` — so the law still governs after you uninstall the plugin (D9).
+- JSON output from every subcommand — `--json` — for scripting; `docket help` lists them all.
+
+## Install
+
+**You need** Node 20 or newer, git, and Claude Code's command-line tool, `claude`. The stop hook starts the judge as
+`claude -p`, so `claude` must be on the PATH your sessions run hooks with.
+
+### With Claude Code
+
+From the project you want governed:
+
+```bash
+claude plugin marketplace add AlastairZeved/The-Docket
+claude plugin install the-docket@the-docket
+```
+
+Both commands declare the plugin for every project of yours; give each `--scope local` to declare it for this project
+alone, which is how `test/install.sh` installs it (D50). No allow rule and no `.gitignore` line is needed: the judge
+is given its one permission by the hook that starts it (D37), and the docket's own state, `.docket/`, ignores itself.
+
+Or load it for one session, from a clone:
+
+```bash
+git clone https://github.com/AlastairZeved/The-Docket.git
+claude --plugin-dir ./The-Docket
+```
+
+A repository with no ledger is left alone: nothing prints at an edit, and no judge starts at a stop. Start one with
+`/constitute`, or keep your own `DECISIONS.md` — the docket finds the nearest one above each file (D5).
+
+### Other agents
+
+Provide the repository to your agent, and have it install the plugin in your project's repository, ensuring the hooks
+and subagents are properly set up once complete. `docs/PROTOCOL-BINDING.md` says what a second host calls; no second
+host has been bound yet.
+
+## Caveats
+
+This was built, tested, and used mostly with Claude Code. It has been repackaged since then in accordance with an
+Agent Plugins 1.0.0 manifest and used ongoing with Hermes Agent, but if your agent does not configure hooks it may not
+work as intended.
+
+Some models (dumb ones) will attempt to modify CI tests in order to brute-force a passing result on branches that
+ordinarily would have failed CI. Keep an eye on your agent, always double-check its work, and watch for any updates or
+modifications to CI it may have made — especially when no new owner rules or decisions were made.
 
 ## FAQ
 
@@ -275,13 +288,10 @@ No second host has been bound yet.
 ## Contributing
 
 This repository is governed by its own docket (D6): work in it with `claude --plugin-dir .`, and the hook, the judge
-and the skills run on it as they would on yours. `CLAUDE.md` says the same to an agent. Before you open a pull
-request, run `node test/docket.js` and `node core/docket.js`; CI runs both.
-
-A decision is a new entry written through `/rule`, never an edit to an old one: `docket check` fails an edited entry
-(D4). A change to a number a ruling set needs a ruling that names the one it supersedes, with the measurement that
-forced it (D14). A new pack follows `docs/PACKS.md`. A finding is settled by a command whose output shows it, not by
-argument.
+and the skills run on it as they would on yours. Before you open a pull request, run `node test/docket.js` and
+`node core/docket.js`; CI runs both. A decision is a new entry written through `/rule`, never an edit to an old one
+(D4): a change to a number a ruling set needs a ruling that supersedes it, with the measurement that forced it (D14).
+A finding is settled by a command whose output shows it, not by argument.
 
 ## License and contact
 
