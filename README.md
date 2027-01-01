@@ -11,10 +11,16 @@ Measured Results is quoted from the ruling its line names.
 
 ## What it is
 
-A ledger is a markdown file of numbered rulings. Each ruling is one decision, with the principle it was resolved
-against, its reason, and what it does to earlier rulings: a later ruling *supersedes* an earlier one, often a single
-clause of it, and never edits it away. The docket makes that file something the agent doing the work — the *maker*,
-on this page — cannot walk past.
+A ledger is a markdown file of numbered rulings. Each ruling is one decision, with the principle it was
+resolved against, its reason, and what it does to earlier rulings: a later ruling *supersedes* an earlier one,
+often a single clause of it, and never edits it away.
+
+The docket makes that ledger something the agent doing the work — the *maker*, on this page — cannot walk past.
+
+![How the Docket works — the lifecycle of one governed session](docs/img/docket-overview.png)
+
+*The worked example is a real governed repository (TheBoards), whose rulings use a `B` prefix — a ledger's
+prefix is per-repository; this plugin's own fixture uses `R`.*
 
 ## The problem
 
@@ -27,11 +33,16 @@ stores a ruling — numbered, with its principle, with the clause of an earlier 
 that implements it. A memory cannot say "R7 partially reverses R6 (relational plane only)". A memory is never red in
 CI.
 
+![The mesh — what the strands are made of](docs/img/docket-mesh-web.png)
+
+*The worked example is a real governed repository (TheBoards), whose rulings use a `B` prefix — a ledger's prefix
+is per-repository; this plugin's own fixture uses `R`.*
+
 ## The five jobs
 
 | When | Job | What happens |
 |---|---|---|
-| at "done" | **Did this break a ruling?** | The stop hook starts a judge: a headless session of its own, allowed to read files and to run the docket's core, which records its verdict (D37). It scores the session's diff against the rulings and the packs — files of features the judge scores, one per domain: code, design, prose, decisions (D12). A FAIL, or a STALE for a ruling whose reason the diff has made untrue, blocks the stop with located lines (D37). |
+| at "done" | **Did this break a ruling?** | The stop hook starts a judge — a separate session of the agent, run with no chat window, allowed to read files and to run the docket's core, which records its verdict (D37). It scores the session's diff against the rulings and the packs — files of features the judge scores, one per domain: code, design, prose, decisions (D12). A FAIL, or a STALE for a ruling whose reason the diff has made untrue, blocks the stop with located lines (D37). |
 | before an edit | **What governs this region?** | A hook prints the rulings cited within twenty lines of the edit, nearest first, with the edges among them. It informs and never blocks (D1, D2). |
 | at a decision | **Record it where it will be found.** | `/rule` asks five questions, refuses a vague answer, prints the entry under RULING — PLEASE CONFIRM, and writes nothing until you type `confirm` (D8, D18). |
 | at a new project | **A spine before the first line.** | `/constitute` asks four gated questions and, on your `confirm`, writes `docs/PRD.md`, `docs/UIUX.md` and `docs/DECISIONS.md`, vendors the witness as `test/docket.js`, and prints a CI step (D9). |
@@ -41,11 +52,12 @@ CI.
 
 Stop a coding agent from silently undoing decisions that were already argued and recorded.
 
-AI-agent value-add: This is the missing layer for agentic coding: memory files and CLAUDE.md store facts; they can't
-say "R7 partially reverses R6" and they're never red in CI because CI isn't faithfully tracking every decision made.
-The Docket turns intent into a revisable, citable, machine-checkable body of law with a second agent as gatekeeper at
-exactly the moment agents are least reliable (the "it's done" declaration). The blocking step by the judge catches
-what CI can't catch in logical tests, and an agent can't ignore a FAIL status like it can a nudge.
+**What this adds over memory files:** memory files and CLAUDE.md store facts; they can't say "R7
+partially reverses R6", and they're never red in CI because CI isn't faithfully tracking every
+decision made. The Docket turns intent into a revisable, citable, machine-checkable body of law,
+with a second agent as gatekeeper at exactly the moment agents are least reliable: the "it's done"
+declaration. The blocking step by the judge catches what CI can't catch in its tests, and an agent
+can't ignore a FAIL status like it can a nudge.
 
 ## Who it's for
 
@@ -57,19 +69,20 @@ already made.
 
 **The pieces:**
 
-**The ledger:** A plain markdown file (`DECISIONS.md`) of numbered rulings (R1, R2…) of the owner's design decisions, rules, and
-behaviors, each with a named principle, reasoning, and any appended modifications to earlier rulings (if applicable)
-using a fixed verb list (supersedes, reverses, waives, extends, refines…). Superseding a decision in `DECISIONS.md` is
-clause-level - for example, "R7 partially reverses R6". Note, R6 is never deleted or removed from the log. Edits to
-existing entries are forbidden; the log is append-only. Historically, this method was not scalable in that a log of
-ongoing decisions that changes over time becomes too long and cumbersome to adhere to (too much so for a human to
-realistically adhere to), but agents are able to ingest and understand a rather large `DECISIONS.md` file - though the
-limit of how large it can be before an agent thrashes is untested.
+**The ledger:** the law itself — a plain markdown file (`DECISIONS.md`) of numbered rulings (R1,
+R2…), each one of the owner's design decisions, rules, and behaviors, each with its named principle,
+its reasoning, and any appended modifications to earlier rulings (if applicable) using a fixed verb
+list (supersedes, reverses, waives, extends, refines…). Superseding a decision in `DECISIONS.md` is
+clause-level — for example, "R7 partially reverses R6" — and R6 is never deleted or removed from the
+log: edits to existing entries are forbidden; the log is append-only. A log like that was never
+something a person could keep up with by hand; an agent, though, can ingest and work from a rather
+large `DECISIONS.md` file — how large it can get before an agent thrashes is untested.
 
-**The judge:** a stop hook. When the agent declares work done, a headless session of its own reads the diff against the rulings and
-returns PASS or FAIL. A FAIL blocks the stop and is told the ruling, the `file/line`, whether the ruling's reason
-still holds, and how to fix. Plus a PreToolUse hook that prints the rulings governing the ±20 lines about to be
-edited. It functions to be informative, never blocking.
+**The judge:** a stop hook. When the agent declares work done, a headless session of its own — a separate
+session of the agent, run with no chat window — reads the diff against the rulings and returns PASS or FAIL.
+A FAIL blocks the stop, and the maker is told the ruling, the `file/line`, whether the ruling's reason
+still holds, and how to fix. Plus a PreToolUse hook that prints the rulings governing the ±20 lines about to
+be edited; that one informs, and never blocks.
 
 **CI:** What CI runs on every push, and what you run before you stop:
 
@@ -136,8 +149,8 @@ Witness: FAIL (1)
 
 ## When to use
 
-Best when used at the initial start of a new build project or idea in order to capture the initial design framework,
-but an agent can put together the PRD, UIUX, and DECISIONS of an existing project too.
+Best at the start of a new build project or idea, to capture the initial design framework — but an agent can
+also put together the PRD, UIUX, and DECISIONS of an existing project.
 
 ## Skills and commands
 
@@ -184,13 +197,13 @@ For any other agents, provide the repo to your agent to install in your project'
 
 ## Caveats
 
-This was built, tested, and used mostly with Claude Code. It has been repackaged since then according with an Agent
-Plugins 1.0.0 manifest and used ongoing with Hermes Agent, but if you're agent does not configure hooks it may not work
-as intended.
+This was built, tested, and used mostly with Claude Code. It has since been repackaged to an Agent Plugins
+1.0.0 manifest and used ongoing with Hermes Agent — but if your agent does not configure hooks, it may not
+work as intended.
 
-Some models (dumb ones) will attempt to modify CI tests in order to brute force a passing result on branches that
-ordinarily would have failed CI. Keep an eye on your agent, always double check its work, and watch for any updates or
-modifications to CI it may have made - especially when no new owner rules or decisions were made.
+Some models — the dumb ones — will attempt to modify CI tests to brute-force a passing result on branches that
+ordinarily would have failed CI. Keep an eye on your agent, double-check its work, and watch for any updates or
+modifications to CI it may have made — especially when no new owner rules or decisions were made.
 
 ## FAQ
 
