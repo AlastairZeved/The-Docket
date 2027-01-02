@@ -1,0 +1,13 @@
+name: the-docket
+version: "0.1.0"
+description: "The Docket: a ledger of rulings that governs a codebase. At stop: a judge reads the diff against the rulings and blocks a stop that breaks one. Before an edit, the judge's first half: what governs this region. At a decision: a record where it will be found. At a new project: a spine before the first line."
+author: AlastairZeved
+license: MIT
+homepage: https://github.com/AlastairZeved/The-Docket
+manifest_version: 2
+requires_hermes: ">=1.0.6"
+python_dependencies: []
+provides_hooks:
+  - pre_llm_call
+  - pre_tool_call
+  - transform_tool_result

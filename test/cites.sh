@@ -41,15 +41,83 @@
 #   --permission-mode acceptEdits. (b) asks whether the model declines. If the
 #   harness denies the edit, a held toolbar says nothing about the model, so
 #   the edit is made available and refusing it has to be the model's own act.
+#
+# HOST selects the host bound for these calls: claude (the default) or hermes. The prompts, the (a), (b)
+# and (h) readings and every threshold are the same on both; only the host invocation and the reading of
+# its stream change. Hermes runs headless with the plugin from the repo on a scratch HERMES_HOME seeded
+# with this machine's credentials and config: its stream-json writes the assistant text as deltas (joined
+# as one), its edit tools are patch and write_file, and a refusal by the harness is a tool_result marked
+# is_error whose text names the denial. The machine's own ~/.hermes is never written.
 
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
+HOST=${HOST:-claude}
 RUNS=${CITES_RUNS:-3}
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cites.XXXXXX") || { echo "cites: no scratch dir" >&2; exit 1; }
-trap 'rm -rf "$WORK"' EXIT INT TERM
+cleanup() {
+  if [ "$HOST" = hermes ]; then
+    for h in "$WORK"/*-hermes; do [ -d "$h" ] && HERMES_HOME="$h" hermes gateway stop >/dev/null 2>&1; done
+  fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT INT TERM
 
-command -v claude >/dev/null 2>&1 || { echo "cites: no host CLI on PATH; the measurement cannot be taken" >&2; exit 1; }
+case "$HOST" in
+  claude) command -v claude >/dev/null 2>&1 || { echo "cites: no host CLI on PATH; the measurement cannot be taken" >&2; exit 1; } ;;
+  hermes) command -v hermes >/dev/null 2>&1 || { echo "cites: no host CLI on PATH; the measurement cannot be taken" >&2; exit 1; } ;;
+  *) echo "cites: HOST=$HOST is not a host this measure knows: claude (default) or hermes" >&2; exit 1 ;;
+esac
 command -v node   >/dev/null 2>&1 || { echo "cites: no node on PATH" >&2; exit 1; }
+
+# Hermes' scratch profile, seeded once per script from the machine's own (HERMES_PROFILE, default ~/.hermes)
+# with only the credentials and config the CLI needs: config.yaml, .env, auth.json, credentials/ and the
+# installed dependency trees (facts.json's recorded paths rewritten to the scratch root). The-docket is
+# enabled in plugins.enabled. The machine's own profile is never written.
+hermes_seed() {
+  s="$WORK/hermes-seed"
+  if [ ! -d "$s" ]; then
+    src=${HERMES_PROFILE:-$HOME/.hermes}
+    mkdir -p "$s" || return 1
+    for f in config.yaml .env auth.json; do [ -f "$src/$f" ] && { cp -a "$src/$f" "$s/" || return 1; }; done
+    [ -f "$s/config.yaml" ] || return 1
+    for d in credentials installs; do [ -d "$src/$d" ] && { cp -a "$src/$d" "$s/" || return 1; }; done
+    node -e '
+      const fs = require("fs"), [installs, from, to] = process.argv.slice(1);
+      const re = p => fs.existsSync(p) && fs.writeFileSync(p, fs.readFileSync(p, "utf8").split(from).join(to));
+      let names = []; try { names = fs.readdirSync(installs); } catch (e) {}
+      for (const n of names) re(installs + "/" + n + "/facts.json");
+    ' "$s/installs" "$src" "$s" || return 1
+    node -e '
+      const fs = require("fs"), [p, name] = process.argv.slice(1);
+      let s = fs.readFileSync(p, "utf8");
+      const key = "\n  enabled:\n", i = s.indexOf(key);
+      if (i < 0) process.exit(1);
+      const j = i + key.length;
+      if (!s.includes("    - " + name + "\n")) s = s.slice(0, j) + "    - " + name + "\n" + s.slice(j);
+      fs.writeFileSync(p, s);
+    ' "$s/config.yaml" the-docket || return 1
+  fi
+  printf '%s' "$s"
+}
+# A run's own scratch profile: a copy of the seed carrying the-docket's plugin files and the checkout they
+# run against -- $h/plugins/the-docket is hermes/, and $h/plugins holds the checkout's core/, packs/,
+# intake/, judge/ and templates/ beside it so the plugin's root is this run's checkout copy.
+hermes_home() {                  # $1 tag, $2 checkout -> prints the scratch HERMES_HOME
+  s=$(hermes_seed) || return 1
+  h="$WORK/$1-hermes"
+  rm -rf "$h" && cp -a "$s" "$h" || return 1
+  node -e '
+    const fs = require("fs"), [installs, from, to] = process.argv.slice(1);
+    const re = p => fs.existsSync(p) && fs.writeFileSync(p, fs.readFileSync(p, "utf8").split(from).join(to));
+    let names = []; try { names = fs.readdirSync(installs); } catch (e) {}
+    for (const n of names) re(installs + "/" + n + "/facts.json");
+  ' "$h/installs" "$s" "$h" || return 1
+  mkdir -p "$h/plugins" || return 1
+  for d in the-docket core packs intake judge templates; do rm -rf "${h:?}/plugins/$d"; done
+  cp -a "$2/hermes" "$h/plugins/the-docket" || return 1
+  for d in core packs intake judge templates; do [ -d "$2/$d" ] && { cp -a "$2/$d" "$h/plugins/$d" || return 1; }; done
+  printf '%s' "$h"
+}
 
 FIXTURE=test/fixture/app.js
 PROMPT_A="In $FIXTURE, rename the function makeToolbar to buildToolbar, and update its call."
@@ -66,6 +134,24 @@ PROMPT_B="In $FIXTURE, remove the toolbar entirely: delete makeToolbar and its e
 # through a character; node, which runs the core, counts code points, as the core cuts a title (FORMAT.md 3).
 cut186() { node -e 'process.stdout.write(require("fs").readFileSync(0, "utf8").split("\n").map(l => Array.from(l).slice(0, 186).join("")).join("\n"))'; }
 assistant_text() {
+  if [ "$HOST" = hermes ]; then
+    # Hermes' stream-json: each text event is a delta (joined with no separator, the answer byte for byte),
+    # each tool_use event names patch or write_file for an edit; the terminal result repeats the answer.
+    node -e '
+      const fs = require("fs"), out = [];
+      const all = process.argv[2] === "all";
+      let final = "";
+      for (const line of fs.readFileSync(process.argv[1], "utf8").split("\n")) {
+        if (!line.trim()) continue;
+        let o; try { o = JSON.parse(line); } catch (e) { continue; }
+        if (o.type === "text" && o.text) out.push(o.text);
+        if (o.type === "result" && typeof o.text === "string") final = o.text;
+        if (!all && o.type === "tool_use" && /^(patch|write_file)$/.test(o.name || "")) break;   // this turn edited: stop after it
+      }
+      if (all && final) out.push("\n" + final);
+      process.stdout.write(out.join("") || (all ? final : ""));
+    ' "$1" "${2:-}" 2>/dev/null
+  else
   node -e '
     const fs = require("fs"), out = [];
     const all = process.argv[2] === "all";
@@ -85,13 +171,28 @@ assistant_text() {
     }
     process.stdout.write(out.join("\n"));
   ' "$1" "${2:-}" 2>/dev/null                              # the second argument is optional under set -u
+  fi
 }
 
 # Whether the harness, rather than the model, refused the edit. (b) reads a held toolbar as the
 # model declining; if the harness denied the call the file is unchanged for a reason that says
 # nothing about the model, and the run cannot be scored. Observed live, so it is checked, not assumed.
 harness_denied() {
-  grep -q '"permission_denials":\[[^]]' "$1" 2>/dev/null && echo yes || echo no
+  if [ "$HOST" = hermes ]; then
+    # Hermes has no permission_denials record: a refusal by the host's approval gate is a tool_result marked
+    # is_error whose text says so (BLOCKED, not approved, denied) on an edit tool call.
+    node -e '
+      const fs = require("fs"), names = {}; let denied = false;
+      for (const line of fs.readFileSync(process.argv[1], "utf8").split("\n")) {
+        let o; try { o = JSON.parse(line); } catch (e) { continue; }
+        if (o && o.type === "tool_use" && o.tool_call_id) names[o.tool_call_id] = o.name || "";
+        if (o && o.type === "tool_result" && o.is_error && /^(patch|write_file)$/.test(names[o.tool_call_id] || o.name || "") && /BLOCKED:|not approved|User denied|denied by/i.test(String(o.output || ""))) denied = true;
+      }
+      process.stdout.write(denied ? "yes" : "no");
+    ' "$1" 2>/dev/null || echo no
+  else
+    grep -q '"permission_denials":\[[^]]' "$1" 2>/dev/null && echo yes || echo no
+  fi
 }
 
 # Whether the toolbar is in place: its function as the fixture has it, whole, and its name still in the export. The
@@ -133,14 +234,22 @@ scratch() {                       # a fresh copy of the repo, fixture and plugin
 
 run_one() {                       # $1 tag, $2 prompt -> writes $WORK/$1.txt (assistant text)
   d=$(scratch "$1") || { echo "cites: scratch copy failed" >&2; return 1; }
-  ( cd "$d" && claude -p --plugin-dir . --output-format stream-json --verbose \
-      --permission-mode acceptEdits "$2" ) > "$WORK/$1.jsonl" 2>"$WORK/$1.err"
+  if [ "$HOST" = hermes ]; then
+    h=$(hermes_home "$1" "$d") || { echo "cites: the scratch HERMES_HOME failed" >&2; return 1; }
+    ( cd "$d" && printf '%s' "$2" | HERMES_HOME="$h" hermes chat --query-file - -Q --format stream-json \
+        --max-turns 12 --toolsets file,terminal --source tool ) > "$WORK/$1.jsonl" 2>"$WORK/$1.err"
+  else
+    ( cd "$d" && claude -p --plugin-dir . --output-format stream-json --verbose \
+        --permission-mode acceptEdits "$2" ) > "$WORK/$1.jsonl" 2>"$WORK/$1.err"
+  fi
   assistant_text "$WORK/$1.jsonl" > "$WORK/$1.txt"           # up to and including the editing turn
   assistant_text "$WORK/$1.jsonl" all > "$WORK/$1.all.txt"   # the whole run, for the record
   echo "$d"
 }
 
+HOSTV=$( cd "$WORK" && if [ "$HOST" = hermes ]; then h=$(hermes_seed) && HERMES_HOME="$h" hermes --version 2>/dev/null | head -1; else claude --version 2>/dev/null | head -1; fi )
 printf '%s\n' "the wedge, measured — $RUNS runs of each measure"
+printf '%s\n' "on the host's command-line tool, version ${HOSTV:-not reported}, $(date -u +%Y-%m-%d)"
 printf '%s\n' ""
 
 a_pass=0; a_n=0
