@@ -13,7 +13,9 @@ import importlib.util
 import inspect
 import os
 import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -142,7 +144,60 @@ def check():
     out = plugin.commands["rule"][0](ctx, "")
     assert "allow_gateway_injection" in out and "# The /rule intake" in out, out[:200]
 
-    print("intakes: ok (4 skills, 4 commands, splice and hand judge checked)")
+    # An install of `hermes/` alone (owner/repo#hermes): the package has no core beside it, so
+    # the core is the project's own core/docket.js (before any breadcrumb exists) or the
+    # project's .docket/core; with neither, the command says so and splices nothing; and
+    # DOCKET_PLUGIN_ROOT is unset for the model's shell rather than pointing at a coreless dir.
+    saved_package = intakes.PACKAGE
+    tmp = Path(tempfile.mkdtemp(prefix="docket-intakes-"))
+    try:
+        intakes.PACKAGE = tmp / "plugins" / "the-docket"
+        intakes.PACKAGE.mkdir(parents=True)
+        fake_core = 'process.stdout.write("CORE " + process.argv.slice(2).join(" ") + "\\n");\n'
+
+        # nothing anywhere: /docket and /rule refuse cleanly and queue nothing (run outside the
+        # checkout, so neither the cwd nor its parents carry this repository's core)
+        empty = tmp / "empty"
+        empty.mkdir()
+        old_cwd = os.getcwd()
+        os.chdir(empty)
+        ctx = FakeCtx(str(empty))
+        assert "no core found" in plugin.commands["docket"][0](ctx, ""), ctx.session.injected
+        assert "no core found" in plugin.commands["rule"][0](ctx, "")
+        assert ctx.session.injected == [], ctx.session.injected
+        os.chdir(old_cwd)
+
+        # the project's own core/docket.js answers before .docket/core is written
+        project = tmp / "project"
+        (project / "core").mkdir(parents=True)
+        (project / "core" / "docket.js").write_text(fake_core, encoding="utf-8")
+        ctx = FakeCtx(str(project))
+        assert plugin.commands["docket"][0](ctx, "status") == "CORE status"
+        ctx = FakeCtx(str(project))
+        assert plugin.commands["rule"][0](ctx, ""), "spliced from the project's own core"
+        assert "CORE intake rule" in ctx.session.injected[0]
+        assert "CORE principles" in ctx.session.injected[0]
+        assert 'node "%s" <subcommand>' % (project / "core" / "docket.js") in ctx.session.injected[0]
+
+        # the breadcrumb wins once the session-start call has written it (FORMAT.md 16)
+        named = tmp / "named" / "core" / "docket.js"
+        named.parent.mkdir(parents=True)
+        named.write_text(fake_core, encoding="utf-8")
+        (project / ".docket").mkdir()
+        (project / ".docket" / "core").write_text(str(named) + "\n", encoding="utf-8")
+        ctx = FakeCtx(str(project))
+        assert plugin.commands["docket"][0](ctx, "status") == "CORE status"
+        assert intakes.find_core(str(project)) == named.resolve(), intakes.find_core(str(project))
+
+        # the session env: no core beside this package -> DOCKET_PLUGIN_ROOT is unset (None)
+        bare = FakePlugin()
+        intakes.register(bare)
+        assert bare.env[0][1]("any-session") == {"DOCKET_PLUGIN_ROOT": None}, bare.env[0][1]("any-session")
+    finally:
+        intakes.PACKAGE = saved_package
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    print("intakes: ok (4 skills, 4 commands, splice, hand judge, fresh-install core order checked)")
 
 
 if __name__ == "__main__":

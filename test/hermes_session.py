@@ -43,8 +43,11 @@ class FakeTurn:
 
 def fake_sdk():
     sdk = types.ModuleType("hermes_sdk")
+    hooks = types.ModuleType("hermes_sdk.hooks")
+    hooks.AddContext = FakeAddContext
     actions = types.ModuleType("hermes_sdk.actions")
     actions.AddContext = FakeAddContext
+    sdk.hooks = hooks
     sdk.actions = actions
     sdk.turn = FakeTurn
     return sdk
@@ -75,7 +78,7 @@ class SessionStartTest(unittest.TestCase):
         session._seen.clear()
         self.addCleanup(session._seen.clear)
         sdk = fake_sdk()
-        patcher = mock.patch.dict(sys.modules, {"hermes_sdk": sdk, "hermes_sdk.actions": sdk.actions})
+        patcher = mock.patch.dict(sys.modules, {"hermes_sdk": sdk, "hermes_sdk.hooks": sdk.hooks, "hermes_sdk.actions": sdk.actions})
         patcher.start()
         self.addCleanup(patcher.stop)
 

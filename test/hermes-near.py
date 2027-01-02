@@ -5,7 +5,8 @@
 
 Runs the real core over a scratch copy of test/fixture: translation of the
 Hermes patch/write_file shapes, the governed list, the per-tool_call_id stash
-and prepend, silence when nothing governs or no core is found, never denies.
+and prepend, silence when nothing governs or no core is found, never denies,
+and register(plugin) plus hermes/__init__.py wiring near's two hooks.
 """
 
 import importlib.util
@@ -26,6 +27,129 @@ def load_near():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def sdk_stub():
+    """A stand-in for hermes_sdk: hook targets, actions, and a recording Plugin."""
+    import types
+
+    pkg = types.ModuleType("hermes_sdk")
+    hooks = types.ModuleType("hermes_sdk.hooks")
+    actions = types.ModuleType("hermes_sdk.actions")
+    tool = NS(
+        before_call="tool.before_call",
+        transform_result="tool.transform_result",
+        edit_args="tool.edit_args",
+        observe_call="tool.observe_call",
+        started="tool.started",
+        finished="tool.finished",
+    )
+    turn = NS(before_start="turn.before_start", before_verify="turn.before_verify")
+    hooks.tool = tool
+    hooks.turn = turn
+    hooks.ToolBlock = type("ToolBlock", (), {"__init__": lambda self, reason="": setattr(self, "reason", reason)})
+    hooks.ContinueTurn = type("ContinueTurn", (), {"__init__": lambda self, message="": setattr(self, "message", message)})
+    actions.AddContext = type("AddContext", (), {"__init__": lambda self, text="": setattr(self, "text", text)})
+    actions.ReplaceResult = type("ReplaceResult", (), {"__init__": lambda self, text="": setattr(self, "text", text)})
+    pkg.hooks = hooks
+    pkg.actions = actions
+    pkg.tool = tool
+    pkg.turn = turn
+
+    class Plugin:
+        def __init__(self):
+            self.subs = []
+            self.skills = []
+            self.commands = []
+            self.env = []
+
+        def on(self, event):
+            def subscribe(fn):
+                self.subs.append((event, fn))
+                return fn
+
+            return subscribe
+
+        def skill(self, name, path, description):
+            self.skills.append(name)
+
+        def command(self, name, **kwargs):
+            def declare(fn):
+                self.commands.append(name)
+                return fn
+
+            return declare
+
+        def session_env(self, keys, fn):
+            self.env.append(tuple(keys))
+
+    pkg.Plugin = Plugin
+    return pkg, hooks, actions, tool, turn
+
+
+def patched_sdk(pkg, hooks, actions):
+    """Install the stub hermes_sdk modules and return the names to restore afterwards."""
+    names = ("hermes_sdk", "hermes_sdk.hooks", "hermes_sdk.actions")
+    saved = {name: sys.modules.get(name) for name in names}
+    sys.modules["hermes_sdk"] = pkg
+    sys.modules["hermes_sdk.hooks"] = hooks
+    sys.modules["hermes_sdk.actions"] = actions
+    return saved
+
+
+def restore_sdk(saved, extra=()):
+    for name in extra:
+        sys.modules.pop(name, None)
+    for name, module in saved.items():
+        if module is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = module
+
+
+def check_register(near):
+    """near.register(plugin) subscribes both tool hooks, and the callbacks reach the near path."""
+    pkg, hooks, actions, tool, turn = sdk_stub()
+    saved = patched_sdk(pkg, hooks, actions)
+    try:
+        plugin = pkg.Plugin()
+        assert near.register(plugin) is plugin
+        assert plugin.subs == [
+            (tool.before_call, plugin.subs[0][1]),
+            (tool.transform_result, plugin.subs[1][1]),
+        ], plugin.subs
+        assert plugin.subs[0][1].__name__ == "_docket_near_before_call"
+        assert plugin.subs[1][1].__name__ == "_docket_near_transform_result"
+        # a non-edit call is never denied and its result is untouched
+        ctx = NS(session=NS(cwd=None, session_id="s1"))
+        assert plugin.subs[0][1](ctx, NS(tool_name="read_file", args={"path": "a"}, tool_call_id="t1", session_id="s1")) is None
+        assert plugin.subs[1][1](ctx, NS(tool_name="read_file", result="r", tool_call_id="t1", session_id="s1")) is None
+    finally:
+        restore_sdk(saved)
+
+
+def check_package_wiring():
+    """hermes/__init__.py, loaded as Hermes loads a plugin package, wires near's two hooks."""
+    pkg, hooks, actions, tool, turn = sdk_stub()
+    saved = patched_sdk(pkg, hooks, actions)
+    name = "docket_hermes_package"
+    extra = [name]
+    try:
+        init = os.path.join(REPO, "hermes", "__init__.py")
+        spec = importlib.util.spec_from_file_location(
+            name, init, submodule_search_locations=[os.path.dirname(init)]
+        )
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        extra += [name + "." + part for part in ("near", "session", "intakes", "judge")]
+        spec.loader.exec_module(module)
+        assert "near" in module.WIRED, module.WIRED
+        assert isinstance(module.plugin, pkg.Plugin)
+        subs = [(event, fn.__name__) for event, fn in module.plugin.subs]
+        assert (tool.before_call, "_docket_near_before_call") in subs, subs
+        assert (tool.transform_result, "_docket_near_transform_result") in subs, subs
+    finally:
+        restore_sdk(saved, extra)
 
 
 class Replaced:
@@ -120,6 +244,8 @@ def main():
             def session(self):
                 raise RuntimeError("no session")
         assert near.before_call(NoSession(), NS(tool_name="patch", args={"path": "missing.js", "old_string": "x"}, tool_call_id="tc-6", session_id=None)) is None
+        check_register(near)
+        check_package_wiring()
         print("hermes near checks passed")
         return 0
     finally:

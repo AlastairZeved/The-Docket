@@ -13,7 +13,8 @@ model or vendor):
     `/docket-judge`, and the named subcommand for `/docket`;
   * the session environment `DOCKET_PLUGIN_ROOT`, so a model that loads a skill by
     `/the-docket:<name>` can run `node "$DOCKET_PLUGIN_ROOT/core/docket.js" …` itself, and so a
-    judge session's shell finds it too.
+    judge session's shell finds it too. On an install of `hermes/` alone, with no core beside
+    the package, the name is unset and the skill reads the project's `.docket/core` instead.
 
 Entry point: `register(plugin)`, called by `hermes/__init__.py` once it has made the `Plugin`.
 """
@@ -79,54 +80,85 @@ hand is judged. There is no transcript to read, so the step that reads one has
 nothing to check and says so. Report the verdict in the protocol's shape."""
 
 MISSING_CORE = (
-    "docket: no core found — `core/docket.js` is not beside this plugin, and no `.docket/core` "
-    "breadcrumb lies in the project. Nothing was spliced."
+    "docket: no core found — `core/docket.js` is not beside this plugin, no `.docket/core` "
+    "breadcrumb lies in the project, and the project carries no `core/docket.js`. "
+    "Nothing was spliced."
 )
 
 
-def plugin_root() -> Path:
-    """The directory holding the core: `core/docket.js` and `intake/` (D20: the plugin's root)."""
+def plugin_root() -> Optional[Path]:
+    """The checkout holding the core when this process knows it: `DOCKET_PLUGIN_ROOT`, or the
+    tree this package sits in (`hermes/` beside `core/`, D20). None on an install of `hermes/`
+    alone (`owner/repo#hermes` carries no core beside the package): only the project can say."""
     env = os.environ.get("DOCKET_PLUGIN_ROOT", "")
-    if env and (Path(env) / "core" / "docket.js").is_file():
-        return Path(env).resolve()
-    root = PACKAGE.parent
+    bases: List[Path] = ([Path(env)] if env else []) + [PACKAGE, *PACKAGE.parents]
     try:  # hermes/__init__.py sets PLUGIN_ROOT to the repository root, the parent of hermes/
         from . import PLUGIN_ROOT
 
-        candidate = Path(PLUGIN_ROOT).resolve()
-        if (candidate / "core" / "docket.js").is_file():
-            return candidate
+        bases.append(Path(PLUGIN_ROOT))
     except Exception:
         pass
-    return root
+    for directory in bases:
+        try:
+            if (directory / "core" / "docket.js").is_file():
+                return directory.resolve()
+        except OSError:
+            continue
+    return None
 
 
-def core_file() -> Path:
-    """The core beside this plugin."""
-    return plugin_root() / "core" / "docket.js"
-
-
-def find_core(cwd: str = "") -> Optional[Path]:
-    """The core to run: this plugin's, else the project's `.docket/core` breadcrumb (FORMAT.md 16)."""
-    direct = core_file()
-    if direct.is_file():
-        return direct
+def _core_fallback(cwd: str = "") -> Optional[Path]:
+    """The package's order (`hermes.core_path`) mirrored for a standalone load (the self-check):
+    `DOCKET_PLUGIN_ROOT`, the checkout up from this package, the project's `.docket/core`
+    breadcrumb (FORMAT.md 16), the project's own `core/docket.js`."""
+    env = os.environ.get("DOCKET_PLUGIN_ROOT", "")
+    bases: List[Path] = ([Path(env)] if env else []) + [PACKAGE, *PACKAGE.parents]
+    for directory in bases:
+        try:
+            hit = directory / "core" / "docket.js"
+            if hit.is_file():
+                return hit
+        except OSError:
+            continue
     for base in (cwd, os.getcwd()):
         if not base:
             continue
         here = Path(base).resolve()
         for directory in (here, *here.parents):
             breadcrumb = directory / ".docket" / "core"
-            if breadcrumb.is_file():
-                try:
-                    line = breadcrumb.read_text(encoding="utf-8").strip()
-                except OSError:
-                    line = ""
-                if line and Path(line).is_file():
-                    return Path(line)
-            if (directory / ".git").exists():
-                break
+            try:
+                line = breadcrumb.read_text(encoding="utf-8").strip()
+            except OSError:
+                line = ""
+            if line and Path(line).is_file():
+                return Path(line)
+        for directory in (here, *here.parents):
+            hit = directory / "core" / "docket.js"
+            try:
+                if hit.is_file():
+                    return hit
+            except OSError:
+                continue
     return None
+
+
+def find_core(cwd: str = "") -> Optional[Path]:
+    """The core to run: the package's shared resolver when loaded as `hermes.intakes`, else its
+    order mirrored. A project's own `core/docket.js` answers when the breadcrumb is not written
+    yet (a fresh install's first command, before the session-start call)."""
+    if __package__:
+        try:
+            import importlib
+
+            package = importlib.import_module(__package__)
+            resolver = getattr(package, "core_path", None)
+            if callable(resolver):
+                found = resolver(cwd or None)
+                if found is not None:
+                    return Path(found)
+        except Exception:
+            pass
+    return _core_fallback(cwd)
 
 
 def run_core(core: Path, args: List[str], cwd: str = "") -> Tuple[int, str]:
@@ -262,9 +294,12 @@ def register(plugin: Any) -> None:
     root = plugin_root()
 
     # The model's own shell and the judge's: `node "$DOCKET_PLUGIN_ROOT/core/docket.js" …`.
+    # On an install of `hermes/` alone no core sits beside the package: unset the name (None),
+    # so the skill's own fallback — the project's `.docket/core` breadcrumb — names the core
+    # instead of a directory that holds none.
     plugin.session_env(
         ("DOCKET_PLUGIN_ROOT",),
-        lambda session_id: {"DOCKET_PLUGIN_ROOT": str(root)},
+        lambda session_id: {"DOCKET_PLUGIN_ROOT": str(root) if root is not None else None},
     )
 
     for name, path, description in SKILLS:

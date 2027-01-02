@@ -113,7 +113,7 @@ def _session_facts(ctx, event):
 
 
 def _add_context(text):
-    from hermes_sdk.actions import AddContext
+    from hermes_sdk.hooks import AddContext
     return AddContext(text)
 
 

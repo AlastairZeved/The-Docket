@@ -199,8 +199,8 @@ For any other agents, provide the repo to your agent to install in your project'
 
 This was built, tested, and used mostly with Claude Code. A Hermes Agent binding ships under `hermes/`, written out
 in `docs/HERMES-BINDING.md`: the hook before an edit, the docket at a session's start and the intakes are wired; the
-judge at the stop is held until Hermes raises its plugin hook timeout
-(upstream issue `#182110`), so on Hermes the judge runs by hand. If your agent is neither of these, or does not configure hooks, it may not work as intended.
+judge at the stop is held until Hermes raises its plugin hook timeout (an upstream issue), so on Hermes the judge
+runs by hand. If your agent is neither of these, or does not configure hooks, it may not work as intended.
 
 Some models — the dumb ones — will attempt to modify CI tests to brute-force a passing result on branches that
 ordinarily would have failed CI. Keep an eye on your agent, double-check its work, and watch for any updates or
@@ -250,10 +250,10 @@ blocked one final time to hand you the residue, and the judge stands down until 
 
 The core reads JSON on stdin and writes text, exit codes and markdown, and names no host or model (D13).
 `docs/PROTOCOL-BINDING.md` says what a second host calls: before an edit, at a session's start, and at the stop.
-Hermes Agent is bound under `hermes/`, and `docs/HERMES-BINDING.md` maps the calls: the hook before an edit and the
-docket at a session's start are wired, with the commands `/rule`, `/constitute` and `/docket` and the read-only
-`docket-judge` skill. The stop hook is held until Hermes raises its plugin hook timeout (upstream issue `#182110`), so
-on Hermes today the judge runs by hand through `docket-judge`. Any other host binds through the same calls.
+Hermes Agent is bound under `hermes/`, and `docs/HERMES-BINDING.md` maps its calls: the hook before an edit
+and the docket at a session's start are wired, with the commands `/rule`, `/constitute` and `/docket` and the
+read-only `docket-judge` skill. The stop hook is held until Hermes raises its plugin hook timeout (an upstream
+issue), so on Hermes today the judge runs by hand through `docket-judge`. Any other host binds through the same calls.
 
 </details>
 
@@ -319,8 +319,8 @@ fixture, with no model named in the run. A result holds for that host, that date
 - **The hook's effect is not shown (D17, D49).** No measurement of the hook has had a control; it informs and never
   blocks, and the judge does not depend on it.
 - **Two hosts, and the stop is held on the second (D13).** The core is bound to Claude Code and to Hermes Agent
-  (`hermes/`, `docs/HERMES-BINDING.md`). Hermes caps a plugin hook callback below the stop's bound, so the Hermes stop hook is held until Hermes raises the
-  cap (the upstream issue named in `docs/HERMES-BINDING.md`); on Hermes the judge runs by hand through the
+  (`hermes/`, `docs/HERMES-BINDING.md`). Hermes clamps a plugin hook callback below the stop's bound, so the Hermes
+  stop hook is held until Hermes raises the cap (an upstream issue); on Hermes the judge runs by hand through the
   `docket-judge` skill. The judge's and the fresh install's records are Claude Code's.
 - **The host warns about CLAUDE.md (D6).** `claude plugin validate .` passes with one warning: the CLAUDE.md at the
   plugin root is not loaded as project context. It is not meant to be: it is the repository's own file, read when

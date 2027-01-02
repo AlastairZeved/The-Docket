@@ -10,7 +10,7 @@ registered through ``register(plugin)`` when it ships in this tree:
 * ``session`` — at session start: ``turn.before_start`` on a session's first turn runs
                 ``status --session-start`` and returns its output as AddContext.
 * ``intakes`` — skills rule, constitute, docket and commands /rule, /constitute, /docket.
-* ``judge``   — at "done": ``turn.before_verify`` runs ``stop`` (held: Hermes 1.0.6 clamps
+* ``judge``   — at "done": ``turn.before_verify`` runs ``stop`` (held: Hermes 1.1.2 clamps
                 plugin hook callbacks at 600 s, against the core's 700 s stop bound).
 """
 
@@ -32,31 +32,49 @@ CORE = PLUGIN_ROOT / "core" / "docket.js"
 
 
 def core_path(cwd: str | os.PathLike[str] | None = None) -> Path | None:
-    """The core to run for *cwd*.
+    """The core to run for *cwd*, in the order docs/HERMES-BINDING.md names.
 
-    A checkout (this repository, and the measures, which copy it whole) carries core/ beside
-    hermes/. An install of only the hermes/ subdirectory does not: then the governed project's
-    own checkout or the crumb the core leaves there (`.docket/core`, D20) names it, and
-    ``DOCKET_PLUGIN_ROOT`` may point at a checkout explicitly.
+    ``DOCKET_PLUGIN_ROOT/core/docket.js``; the checkout that holds the installed plugin
+    (``<plugin package dir>/../core/docket.js`` in a checkout, walking up from the package dir
+    to the repo root); the project's `.docket/core` breadcrumb (D20); the project's own
+    ``core/docket.js``. A checkout (this repository, and the measures, which copy it whole)
+    carries core/ beside hermes/; an install of only the hermes/ subdirectory does not, so the
+    crumb or the project's own checkout names it, and ``DOCKET_PLUGIN_ROOT`` may point at a
+    checkout explicitly.
     """
-    candidates: list[Path] = []
+    def at(directory: Path) -> Path | None:
+        try:
+            candidate = directory / "core" / "docket.js"
+            return candidate if candidate.is_file() else None
+        except OSError:
+            return None
+
     explicit = os.environ.get("DOCKET_PLUGIN_ROOT")
     if explicit:
-        candidates.append(Path(explicit) / "core" / "docket.js")
-    candidates += [PLUGIN_ROOT / "core" / "docket.js", PACKAGE_DIR / "core" / "docket.js"]
+        hit = at(Path(explicit))
+        if hit is not None:
+            return hit
+    for directory in (PACKAGE_DIR, *PACKAGE_DIR.parents):
+        hit = at(directory)
+        if hit is not None:
+            return hit
     if cwd:
         project = Path(cwd)
-        candidates.append(project / "core" / "docket.js")
-        crumb = project / ".docket" / "core"
         try:
-            named = Path(crumb.read_text(encoding="utf-8").strip())
+            project = project.resolve()
         except OSError:
-            named = None
-        if named is not None and named.is_file():
-            candidates.append(named)
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
+            pass
+        for directory in (project, *project.parents):
+            try:
+                named = Path((directory / ".docket" / "core").read_text(encoding="utf-8").strip())
+            except OSError:
+                named = None
+            if named is not None and named.is_file():
+                return named
+        for directory in (project, *project.parents):
+            hit = at(directory)
+            if hit is not None:
+                return hit
     return None
 
 
