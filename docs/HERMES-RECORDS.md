@@ -4,7 +4,7 @@
 
 ## Status: held, not appended
 
-Drafted 2027-01-02 from the runs below. No owner `confirm` was given in this run, so nothing in `docs/DECISIONS.md` or in `README.md` has been written. On `confirm`, in this order:
+Drafted 2027-01-02 from the runs below. No owner `confirm` has been given, so nothing in `docs/DECISIONS.md` or in `README.md` has been written. On `confirm`, in this order:
 
 1. append the addendum under D17 (block A);
 2. append the addendum under D18 (block B);
@@ -79,4 +79,4 @@ Then paste block D's two bullets under `README.md`'s Measured Results, and run `
 
 ## Checked on a scratch copy, 2027-01-02
 
-On a copy of this tree with every new file tracked: before the writes, `node core/docket.js check --untracked` passes (every `D58` mention is quoted); after the three appends and block D, `check: ok`, `Addenda pending: none`, `Cited nowhere: none`, and `node test/docket.js` prints 1603 passed, 0 failed.
+On a copy of this tree with every new file tracked, 2027-01-02: before the writes, `node core/docket.js check --untracked` and `node test/docket.js` pass (every `D58` mention is quoted; witness 1603 passed, 0 failed); after the three appends and block D in `README.md`, `check: ok`, `Addenda pending: none`, `Cited nowhere: none`, and `node test/docket.js` prints 1603 passed, 0 failed.
